@@ -37,28 +37,28 @@ const T = {
   en: {
     logo:"PetAlong", tagline:"Pets travel with people already going their way",
     signIn:"Sign in", signOut:"Sign out", myProfile:"My profile",
-    iNeed:"I need transport", iNeedDesc:"Post your pet — drivers going your way will find you",
+    iNeed:"I need transport", iNeedDesc:"Post your pet so drivers going your way can see it",
     iDrive:"I'm driving", iDriveDesc:"Post your route and earn by taking a pet along",
     browse:"Browse all listings →",
     howTitle:"How PetAlong works",
     how:[
       {icon:"📋",t:"Post your listing",d:"Owner posts pet details with photo. Driver posts route and detour radius. Takes 2 minutes."},
-      {icon:"🔍",t:"Smart matching",d:"PetAlong automatically notifies you when a driver's route matches your pet's journey — or vice versa."},
-      {icon:"💬",t:"Connect directly",d:"Chat in-app, call or SMS. You decide how to communicate. Agree on price and details between yourselves."},
-      {icon:"🐾",t:"Pet travels safely",d:"Driver takes pet along their existing route. Owner gets peace of mind. Everyone saves money."},
+      {icon:"🔍",t:"Find a match",d:"Browse live listings and filter by type, country and pet to find a driver or a pet on your route."},
+      {icon:"💬",t:"Connect directly",d:"Get in touch and agree on price and details between yourselves. PetAlong takes no part in the deal."},
+      {icon:"🐾",t:"Pet rides along",d:"The driver takes the pet on a trip they are already making. All arrangements are between you and the driver."},
     ],
-    stats:[{n:"22,000+",l:"Community members"},{n:"50+",l:"Countries"},{n:"Free",l:"Forever for basics"},{n:"P2P",l:"Direct connections"}],
+    stats:[{n:"Free",l:"To post & browse"},{n:"2 min",l:"To post a listing"},{n:"P2P",l:"Direct connections"},{n:"EN / RU",l:"Languages"}],
     whyTitle:"Why PetAlong?",
     why:[
-      {icon:"💰",t:"Save up to 80%",d:"Professional pet couriers charge $500–2000+. With PetAlong, drivers are already going your way."},
-      {icon:"🛡️",t:"Community trust",d:"Facebook-connected profiles, phone verification, ratings and reviews from real users."},
-      {icon:"🌍",t:"Worldwide",d:"USA, Europe, Canada, Australia and 50+ countries. Your pet can go anywhere."},
+      {icon:"💰",t:"Save money",d:"The driver is already making the trip, so you agree on a price directly — no courier markup."},
+      {icon:"👤",t:"Know who you deal with",d:"Users sign in with Facebook or a verified phone number. Always do your own checks before you agree."},
+      {icon:"🌍",t:"Any country",d:"Post listings in the USA, Canada, Europe and beyond. Check pet entry rules before crossing borders."},
       {icon:"⚡",t:"Fast & simple",d:"Post in 2 minutes. No complicated forms, no waiting for quotes, no middlemen."},
     ],
     ownerTitle:["I need to","transport my pet"],
-    ownerSub:"Post your request — drivers going your route will find you",
+    ownerSub:"Post your request so drivers going your way can see it",
     driverTitle:["I'm driving","this route"],
-    driverSub:"Post your trip — owners with pets along your route will find you",
+    driverSub:"Post your trip so pet owners along your route can see it",
     pointA:"Pickup city / ZIP", pointB:"Delivery city / ZIP",
     country:"Country", searchCountry:"Search country...",
     petName:"Pet name", weight:"Weight (lbs)", petType:"Pet type",
@@ -100,14 +100,14 @@ const T = {
     reportTitle:"Report this listing",
     reportReasons:["Spam or fake listing","Suspicious or unsafe behavior","Wrong category","Scam attempt","Animal welfare concern","Other"],
     reportSubmit:"Submit report", reportCancel:"Cancel",
-    reportThanks:"Thank you for your report. We'll review it shortly.",
+    reportThanks:"Thank you. Your report has been sent to the PetAlong team.",
     profileTitle:"Profile",
     myListings:"My listings", noListings:"You haven't posted any listings yet.",
     ratings:"Ratings & Reviews", noRatings:"No reviews yet.",
     aboutTitle:"About PetAlong",
     aboutSub:"The peer-to-peer pet transport community",
     aboutText:"PetAlong is a free community platform that connects pet owners who need transport with drivers who are already going that way. We believe in the power of community — neighbors helping neighbors, travelers helping travelers. PetAlong is the BlaBlaCar for pets.",
-    aboutMission:"Our mission is simple: make pet transport accessible, affordable, and safe for everyone by connecting people who are already making the journey.",
+    aboutMission:"Our mission is simple: make pet transport accessible and affordable by connecting people who are already making the journey.",
     termsTitle:"Terms of Service",
     privacyTitle:"Privacy Policy",
     footer:{
@@ -116,7 +116,7 @@ const T = {
       legal:"Legal",
       links:{about:"About",how:"How it works",browse:"Browse listings",post:"Post a listing",terms:"Terms of Service",privacy:"Privacy Policy",contact:"Contact"},
       disclaimer:"PetAlong is a neutral technology platform. We do not provide transportation services. We are not a transportation company. All arrangements are made directly between users. PetAlong is not responsible for any arrangements, transactions, disputes, or outcomes between users. Use of this platform constitutes acceptance of our Terms of Service.",
-      copyright:"© 2025 PetAlong. Free community platform.",
+      copyright:"© 2026 PetAlong. Free community platform.",
     },
     terms:`TERMS OF SERVICE — PetAlong
 
@@ -177,28 +177,28 @@ privacy@petalonggo.com`,
   ru: {
     logo:"PetAlong", tagline:"Питомцы едут с теми, кто и так едет в ту сторону",
     signIn:"Войти", signOut:"Выйти", myProfile:"Мой профиль",
-    iNeed:"Нужна перевозка", iNeedDesc:"Разместите питомца — водители найдут вас по пути",
+    iNeed:"Нужна перевозка", iNeedDesc:"Разместите питомца, чтобы его увидели водители по пути",
     iDrive:"Я еду", iDriveDesc:"Разместите маршрут и возьмите питомца попутно",
     browse:"Смотреть все объявления →",
     howTitle:"Как работает PetAlong",
     how:[
       {icon:"📋",t:"Размести объявление",d:"Хозяин добавляет питомца с фото. Водитель — маршрут и радиус отклонения. Занимает 2 минуты."},
-      {icon:"🔍",t:"Умные совпадения",d:"PetAlong автоматически уведомляет когда маршрут водителя совпадает с маршрутом питомца — и наоборот."},
-      {icon:"💬",t:"Связь напрямую",d:"Чат в приложении, звонок или SMS. Вы сами выбираете. Цену и детали договариваетесь между собой."},
-      {icon:"🐾",t:"Питомец едет попутно",d:"Водитель берёт питомца по пути. Хозяин спокоен. Все экономят деньги."},
+      {icon:"🔍",t:"Найдите попутчика",d:"Смотрите объявления и фильтруйте по типу, стране и виду питомца, чтобы найти водителя или питомца на своём маршруте."},
+      {icon:"💬",t:"Связь напрямую",d:"Свяжитесь и договоритесь о цене и деталях между собой. PetAlong в сделке не участвует."},
+      {icon:"🐾",t:"Питомец едет попутно",d:"Водитель берёт питомца в поездку, которую и так совершает. Все договорённости — между вами и водителем."},
     ],
-    stats:[{n:"22,000+",l:"Участников сообщества"},{n:"50+",l:"Стран"},{n:"Бесплатно",l:"Навсегда для основного"},{n:"P2P",l:"Прямые связи"}],
+    stats:[{n:"Бесплатно",l:"Размещение и поиск"},{n:"2 мин",l:"Чтобы разместить"},{n:"P2P",l:"Прямые связи"},{n:"EN / RU",l:"Языки"}],
     whyTitle:"Почему PetAlong?",
     why:[
-      {icon:"💰",t:"Экономия до 80%",d:"Профессиональные перевозчики берут $500–2000+. У нас водитель и так едет по маршруту."},
-      {icon:"🛡️",t:"Доверие сообщества",d:"Профили через Facebook, верификация по телефону, рейтинги и отзывы реальных пользователей."},
-      {icon:"🌍",t:"По всему миру",d:"США, Европа, Канада, Австралия и 50+ стран. Ваш питомец доедет куда угодно."},
+      {icon:"💰",t:"Экономия",d:"Водитель и так едет по маршруту, цену вы договариваете напрямую — без наценки перевозчика."},
+      {icon:"👤",t:"Видно, с кем имеете дело",d:"Вход через Facebook или подтверждённый номер телефона. Перед договорённостью всегда проверяйте сами."},
+      {icon:"🌍",t:"Любая страна",d:"Объявления в США, Канаде, Европе и других странах. Перед пересечением границы проверьте правила ввоза животных."},
       {icon:"⚡",t:"Быстро и просто",d:"Разместить объявление за 2 минуты. Без сложных форм, без ожидания, без посредников."},
     ],
     ownerTitle:["Мне нужно","перевезти питомца"],
-    ownerSub:"Разместите запрос — водители по вашему маршруту найдут вас",
+    ownerSub:"Разместите запрос, чтобы его увидели водители по вашему маршруту",
     driverTitle:["Я еду","по маршруту"],
-    driverSub:"Разместите поездку — хозяева питомцев по пути найдут вас",
+    driverSub:"Разместите поездку, чтобы её увидели хозяева питомцев по пути",
     pointA:"Откуда (город/ZIP)", pointB:"Куда (город/ZIP)",
     country:"Страна", searchCountry:"Поиск страны...",
     petName:"Имя питомца", weight:"Вес (фунты)", petType:"Вид питомца",
@@ -240,14 +240,14 @@ privacy@petalonggo.com`,
     reportTitle:"Пожаловаться на объявление",
     reportReasons:["Спам или фейк","Подозрительное поведение","Неверная категория","Попытка мошенничества","Угроза животному","Другое"],
     reportSubmit:"Отправить жалобу", reportCancel:"Отмена",
-    reportThanks:"Спасибо за жалобу. Мы рассмотрим её в ближайшее время.",
+    reportThanks:"Спасибо. Жалоба отправлена команде PetAlong.",
     profileTitle:"Профиль",
     myListings:"Мои объявления", noListings:"У вас ещё нет объявлений.",
     ratings:"Оценки и отзывы", noRatings:"Пока нет отзывов.",
     aboutTitle:"О PetAlong",
     aboutSub:"Платформа попутной перевозки питомцев",
     aboutText:"PetAlong — это бесплатная платформа сообщества, которая соединяет хозяев питомцев с водителями, которые едут по нужному маршруту. Мы верим в силу сообщества — соседи помогают соседям, путешественники помогают путешественникам. PetAlong — это BlaBlaCar для питомцев.",
-    aboutMission:"Наша миссия проста: сделать перевозку питомцев доступной, недорогой и безопасной для всех, соединяя людей которые и так делают этот путь.",
+    aboutMission:"Наша миссия проста: сделать перевозку питомцев доступной и недорогой, соединяя людей которые и так делают этот путь.",
     termsTitle:"Условия использования",
     privacyTitle:"Политика конфиденциальности",
     footer:{
@@ -256,7 +256,7 @@ privacy@petalonggo.com`,
       legal:"Правовая информация",
       links:{about:"О нас",how:"Как это работает",browse:"Объявления",post:"Разместить",terms:"Условия использования",privacy:"Конфиденциальность",contact:"Контакт"},
       disclaimer:"PetAlong — нейтральная технологическая платформа. Мы не оказываем транспортные услуги. Все договорённости заключаются напрямую между пользователями. PetAlong не несёт ответственности за договорённости, транзакции, споры или результаты между пользователями.",
-      copyright:"© 2025 PetAlong. Бесплатная платформа сообщества.",
+      copyright:"© 2026 PetAlong. Бесплатная платформа сообщества.",
     },
     terms:`УСЛОВИЯ ИСПОЛЬЗОВАНИЯ — PetAlong\n\nСм. английскую версию / See English version`,
     privacy:`ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ — PetAlong\n\nСм. английскую версию / See English version`,
@@ -319,10 +319,18 @@ const sbFetchListings = async (): Promise<Listing[]> => {
   if(!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
   return (await r.json()).map(fromRow);
 };
-const sbInsertListing = async (row:Record<string,any>) => {
-  const r = await fetch(`${SB_URL}/rest/v1/listings`,{method:"POST",headers:{...sbHeaders(),Prefer:"return=minimal"},body:JSON.stringify(row)});
+const sbInsertListing = async (row:Record<string,any>): Promise<string|null> => {
+  const r = await fetch(`${SB_URL}/rest/v1/listings?select=id`,{method:"POST",headers:{...sbHeaders(),Prefer:"return=representation"},body:JSON.stringify(row)});
+  if(!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
+  const d = await r.json(); return d && d[0] ? d[0].id : null;
+};
+const sbInsertReport = async (row:Record<string,any>) => {
+  const r = await fetch(`${SB_URL}/rest/v1/reports`,{method:"POST",headers:{...sbHeaders(),Prefer:"return=minimal"},body:JSON.stringify(row)});
   if(!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
 };
+const MY_KEY = "petalong_my_listings";
+const getMyIds = (): string[] => { try { return JSON.parse(localStorage.getItem(MY_KEY)||"[]"); } catch(e){ return []; } };
+const addMyId = (id:string) => { try { localStorage.setItem(MY_KEY, JSON.stringify([id, ...getMyIds()])); } catch(e){} };
 
 const openMaps = (a: string, b: string) => window.open(`https://www.google.com/maps/dir/${encodeURIComponent(a)}/${encodeURIComponent(b)}`,"_blank");
 
@@ -468,13 +476,13 @@ export default function App() {
   };
 
   const [chatWith,setChatWith] = useState<Listing|null>(null);
-  const [messages,setMessages] = useState(MOCK_MSGS);
+  const [messages,setMessages] = useState<typeof MOCK_MSGS>([]);
   const [newMsg,setNewMsg] = useState("");
   const [petPhoto,setPetPhoto] = useState<string|null>(null);
   const [showReport,setShowReport] = useState<Listing|null>(null);
   const [reportReason,setReportReason] = useState("");
   const [reportDone,setReportDone] = useState(false);
-  const [showMatch,setShowMatch] = useState(true);
+  const [showMatch,setShowMatch] = useState(false); // демо-баннер «Match found» отключён: совпадений пока нет
   const [profileUser,setProfileUser] = useState<Listing|null>(null);
   const [countrySearch,setCountrySearch] = useState("");
   const [showCountries,setShowCountries] = useState(false);
@@ -519,7 +527,7 @@ export default function App() {
     row.fb_connected = !!userName;
     row.phone_verified = !userName && loggedIn;
     setPosting(true);
-    try { await sbInsertListing(row); await loadListings(); nav("posted"); }
+    try { const id = await sbInsertListing(row); if(id) addMyId(String(id)); await loadListings(); nav("posted"); }
     catch(e:any){ console.error("[PetAlong] post listing",e); setPostErr(lang==="ru"?"Не удалось сохранить объявление, попробуйте ещё раз":"Could not save the listing, please try again"); }
     setPosting(false);
   };
@@ -660,7 +668,7 @@ export default function App() {
           ))}
           <div style={{display:"flex",gap:10,marginTop:16}}>
             <button onClick={()=>{setShowReport(null);}} style={{flex:1,background:"transparent",border:`1px solid ${C.border}`,borderRadius:10,padding:12,color:C.muted,cursor:"pointer",fontWeight:500}}>{t.reportCancel}</button>
-            <button onClick={()=>setReportDone(true)} disabled={!reportReason} style={{flex:2,background:reportReason?C.red:"#333",border:"none",borderRadius:10,padding:12,color:C.white,cursor:reportReason?"pointer":"default",fontWeight:700}}>{t.reportSubmit}</button>
+            <button onClick={async()=>{ try { if(SB_ON && showReport) await sbInsertReport({listing_id:String(showReport.id),reason:reportReason}); setReportDone(true); } catch(e){ console.error("[PetAlong] report",e); alert(lang==="ru"?"Не удалось отправить жалобу. Напишите на support@petalonggo.com":"Could not send the report. Please email support@petalonggo.com"); } }} disabled={!reportReason} style={{flex:2,background:reportReason?C.red:"#333",border:"none",borderRadius:10,padding:12,color:C.white,cursor:reportReason?"pointer":"default",fontWeight:700}}>{t.reportSubmit}</button>
           </div>
         </>}
       </div>
@@ -697,8 +705,6 @@ export default function App() {
           <div style={{display:"flex",gap:6,flexWrap:"wrap" as const,marginTop:12}}>
             <button onClick={()=>openMaps(l.from,l.to)} style={{background:"transparent",border:`1px solid #238636`,color:C.green,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer",fontWeight:600}}>{t.viewMap}</button>
             {l.openChat && <button onClick={()=>{if(!loggedIn){setShowLogin(true);return;}setChatWith(l);nav("chat");}} style={{background:C.orange,border:"none",color:C.bg,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer",fontWeight:700}}>{t.chatBtn}</button>}
-            {l.openCalls && <button onClick={()=>{if(!loggedIn){setShowLogin(true);return;}window.open("tel:+15550001234");}} style={{background:"transparent",border:`1px solid ${C.green}`,color:C.green,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer",fontWeight:600}}>{t.callBtn}</button>}
-            {l.openSMS && <button onClick={()=>{if(!loggedIn){setShowLogin(true);return;}window.open("sms:+15550001234");}} style={{background:"transparent",border:`1px solid ${C.blue}`,color:C.blue,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer",fontWeight:600}}>{t.smsBtn}</button>}
             <button onClick={()=>{setShowReport(l);setReportReason("");}} style={{background:"transparent",border:`1px solid ${C.border}`,color:C.muted2,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer"}}>{t.reportBtn}</button>
           </div>
         </div>
@@ -866,9 +872,8 @@ export default function App() {
         <Field label={t.notes} ph={t.notesPh} val={oF.notes} onChange={e=>setOF({...oF,notes:e.target.value})} multiline/>
         <Divider label={t.contactPrefs}/>
         <Toggle label={t.openChat} sub="Free in-app messaging" checked={oF.openChat} onChange={()=>setOF({...oF,openChat:!oF.openChat})}/>
-        <Toggle label={t.openCalls} checked={oF.openCalls} onChange={()=>setOF({...oF,openCalls:!oF.openCalls})}/>
-        <Toggle label={t.openSMS} checked={oF.openSMS} onChange={()=>setOF({...oF,openSMS:!oF.openSMS})}/>
-        {(oF.openCalls||oF.openSMS) && <Field label={t.phone} ph={t.phonePh} type="tel" val={oF.ph} onChange={e=>setOF({...oF,ph:e.target.value})}/>}
+        
+        
         {postErr&&<div style={{color:C.red,fontSize:13,marginTop:8}}>{postErr}</div>}
         <SubmitBtn label={posting?"...":t.post} onClick={()=>{if(!posting)submitListing("owner");}}/>
       </div>
@@ -901,9 +906,8 @@ export default function App() {
         <Field label={t.notes} ph={t.notesPh} val={dF.notes} onChange={e=>setDF({...dF,notes:e.target.value})} multiline/>
         <Divider label={t.contactPrefs}/>
         <Toggle label={t.openChat} sub="Free in-app messaging" checked={dF.openChat} onChange={()=>setDF({...dF,openChat:!dF.openChat})}/>
-        <Toggle label={t.openCalls} checked={dF.openCalls} onChange={()=>setDF({...dF,openCalls:!dF.openCalls})}/>
-        <Toggle label={t.openSMS} checked={dF.openSMS} onChange={()=>setDF({...dF,openSMS:!dF.openSMS})}/>
-        {(dF.openCalls||dF.openSMS)&&<Field label={t.phone} ph={t.phonePh} type="tel" val={dF.ph} onChange={e=>setDF({...dF,ph:e.target.value})}/>}
+        
+        
         {postErr&&<div style={{color:C.red,fontSize:13,marginTop:8}}>{postErr}</div>}
         <SubmitBtn label={posting?"...":t.postD} onClick={()=>{if(!posting)submitListing("driver");}}/>
       </div>
@@ -919,7 +923,6 @@ export default function App() {
         <div style={{fontSize:72,marginBottom:20}}>🐾</div>
         <div style={{fontWeight:900,fontSize:30,marginBottom:8,color:C.white}}>{t.posted}</div>
         <div style={{color:C.muted,marginBottom:32,maxWidth:300,lineHeight:1.6}}>{t.postedSub}</div>
-        {loggedIn && <div style={{background:"rgba(63,185,80,.1)",border:`1px solid rgba(63,185,80,.3)`,borderRadius:12,padding:"14px 20px",marginBottom:24,fontSize:14,color:C.green,maxWidth:360}}>{t.matchAlert}</div>}
         <SubmitBtn label={t.seeAll} onClick={()=>nav("feed")}/>
         <button onClick={()=>nav("home")} style={{background:"none",border:"none",color:C.muted,fontSize:13,cursor:"pointer",marginTop:14}}>{t.backHome}</button>
       </div>
@@ -935,13 +938,15 @@ export default function App() {
         <div style={{width:36,height:36,borderRadius:"50%",background:`linear-gradient(135deg,${C.orange},${C.red})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:700,color:C.bg,cursor:"pointer"}} onClick={()=>{setProfileUser(chatWith);nav("profile-user");}}>{chatWith.user[0]}</div>
         <div style={{flex:1}}>
           <div style={{fontWeight:700,fontSize:15,color:C.white,cursor:"pointer"}} onClick={()=>{setProfileUser(chatWith);nav("profile-user");}}>{chatWith.user}</div>
-          <div style={{fontSize:11,color:C.green}}>● Online · {chatWith.from} → {chatWith.to}</div>
+          <div style={{fontSize:11,color:C.muted}}>{chatWith.from} → {chatWith.to}</div>
         </div>
-        {chatWith.openCalls && <button onClick={()=>window.open("tel:+15550001234")} style={{background:"transparent",border:`1px solid ${C.green}`,color:C.green,borderRadius:100,padding:"6px 14px",fontSize:12,cursor:"pointer",fontWeight:600}}>{t.callBtn}</button>}
       </div>
       <div style={{flex:1,padding:"20px 16px",overflowY:"auto" as const,display:"flex",flexDirection:"column" as const,gap:10}}>
         <div style={{textAlign:"center" as const,fontSize:11,color:C.muted,padding:"6px 16px",background:C.card,borderRadius:100,alignSelf:"center",border:`1px solid ${C.border2}`}}>
           🔒 PetAlong connects people. All arrangements are your own responsibility.
+        </div>
+        <div style={{textAlign:"center" as const,fontSize:12,color:C.yellow,padding:"8px 14px",background:"rgba(227,179,65,.1)",borderRadius:10,alignSelf:"center",border:"1px solid rgba(227,179,65,.3)",maxWidth:420}}>
+          {lang==="ru"?"Чат пока в тестовом режиме: сообщения не доставляются собеседнику.":"Chat is in test mode: messages are not delivered to the other person yet."}
         </div>
         {messages.map(m=>(
           <div key={m.id} style={{display:"flex",justifyContent:m.from==="me"?"flex-end":"flex-start"}}>
@@ -974,11 +979,6 @@ export default function App() {
             </div>
           </div>
           <TrustBadges l={profileUser} t={t}/>
-          {profileUser.fbConnected && (
-            <button onClick={()=>window.open("https://facebook.com","_blank")} style={{marginTop:14,width:"100%",background:"#1877f2",border:"none",borderRadius:10,padding:"10px 16px",color:C.white,fontSize:13,cursor:"pointer",fontWeight:600}}>
-              f View Facebook Profile →
-            </button>
-          )}
         </div>
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:20,marginBottom:16}}>
           <div style={{fontWeight:700,fontSize:15,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const,fontSize:11}}>Active listing</div>
@@ -986,16 +986,7 @@ export default function App() {
         </div>
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:20}}>
           <div style={{fontWeight:700,fontSize:11,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const}}>{t.ratings}</div>
-          {[{user:"Jennifer L.",text:"Mike was amazing! Took such good care of my dog.",rating:5},{user:"Carlos M.",text:"Great driver, very communicative.",rating:5},{user:"Anna K.",text:"Would definitely use again!",rating:4}].slice(0,Math.min(3,profileUser.reviews)).map((r,i)=>(
-            <div key={i} style={{borderBottom:i<2?`1px solid ${C.border2}`:"none",paddingBottom:i<2?14:0,marginBottom:i<2?14:0}}>
-              <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
-                <span style={{fontWeight:600,fontSize:13,color:C.white}}>{r.user}</span>
-                <Stars rating={r.rating}/>
-              </div>
-              <div style={{fontSize:13,color:C.muted,fontStyle:"italic" as const}}>"{r.text}"</div>
-            </div>
-          ))}
-          {profileUser.reviews===0 && <div style={{color:C.muted,fontSize:13}}>{t.noRatings}</div>}
+          <div style={{color:C.muted,fontSize:13}}>{t.noRatings}</div>
         </div>
       </div>
       <Footer/>
@@ -1012,19 +1003,18 @@ export default function App() {
           <div style={{display:"flex",alignItems:"center",gap:16,marginBottom:16}}>
             <div style={{width:64,height:64,borderRadius:"50%",background:userPhoto?`url(${userPhoto}) center/cover`:`linear-gradient(135deg,${C.orange},${C.red})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,fontWeight:900,color:C.bg}}>{userPhoto?"":(userName?userName[0]:"V")}</div>
             <div>
-              <div style={{fontWeight:800,fontSize:20,color:C.white,marginBottom:4}}>{userName||"Vova78"}</div>
-              <div style={{fontSize:13,color:C.muted}}>kvnvn777@gmail.com</div>
+              <div style={{fontWeight:800,fontSize:20,color:C.white,marginBottom:4}}>{userName||(lang==="ru"?"Пользователь PetAlong":"PetAlong user")}</div>
             </div>
           </div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap" as const}}>
-            <span style={{fontSize:11,background:"rgba(88,166,255,.15)",color:C.blue,padding:"3px 10px",borderRadius:100,fontWeight:600}}>f {t.fbConnected}</span>
-            <span style={{fontSize:11,background:"rgba(63,185,80,.15)",color:C.green,padding:"3px 10px",borderRadius:100,fontWeight:600}}>📱 {t.phoneVerified}</span>
-            <span style={{fontSize:11,background:"rgba(139,148,158,.1)",color:C.muted,padding:"3px 10px",borderRadius:100}}>{t.memberSince} 2025</span>
+            {userName && <span style={{fontSize:11,background:"rgba(88,166,255,.15)",color:C.blue,padding:"3px 10px",borderRadius:100,fontWeight:600}}>f {t.fbConnected}</span>}
+            {!userName && <span style={{fontSize:11,background:"rgba(63,185,80,.15)",color:C.green,padding:"3px 10px",borderRadius:100,fontWeight:600}}>📱 {t.phoneVerified}</span>}
           </div>
         </div>
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:20,marginBottom:16}}>
           <div style={{fontWeight:700,fontSize:11,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const}}>{t.myListings}</div>
-          <div style={{color:C.muted,fontSize:13,textAlign:"center" as const,padding:"20px 0"}}>{t.noListings}</div>
+          {(()=>{ const ids=getMyIds(); const mine=listings.filter(x=>ids.includes(String(x.id)));
+            return mine.length ? mine.map(x=><ListingCard key={String(x.id)} l={x}/>) : <div style={{color:C.muted,fontSize:13,textAlign:"center" as const,padding:"20px 0"}}>{t.noListings}</div>; })()}
           <SubmitBtn label={t.addPost} onClick={()=>nav("owner")}/>
         </div>
         <button onClick={()=>{setLoggedIn(false);setUserName("");setUserPhoto("");nav("home");}} style={{width:"100%",background:"transparent",border:`1px solid ${C.red}`,borderRadius:12,padding:14,color:C.red,fontWeight:600,cursor:"pointer",fontSize:14}}>{t.signOut}</button>
