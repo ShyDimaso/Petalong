@@ -474,7 +474,7 @@ export default function App() {
   const [showReport,setShowReport] = useState<Listing|null>(null);
   const [reportReason,setReportReason] = useState("");
   const [reportDone,setReportDone] = useState(false);
-  const [showMatch,setShowMatch] = useState(true);
+  const [showMatch,setShowMatch] = useState(false); // демо-баннер «Match found» отключён: совпадений пока нет
   const [profileUser,setProfileUser] = useState<Listing|null>(null);
   const [countrySearch,setCountrySearch] = useState("");
   const [showCountries,setShowCountries] = useState(false);
@@ -919,7 +919,6 @@ export default function App() {
         <div style={{fontSize:72,marginBottom:20}}>🐾</div>
         <div style={{fontWeight:900,fontSize:30,marginBottom:8,color:C.white}}>{t.posted}</div>
         <div style={{color:C.muted,marginBottom:32,maxWidth:300,lineHeight:1.6}}>{t.postedSub}</div>
-        {loggedIn && <div style={{background:"rgba(63,185,80,.1)",border:`1px solid rgba(63,185,80,.3)`,borderRadius:12,padding:"14px 20px",marginBottom:24,fontSize:14,color:C.green,maxWidth:360}}>{t.matchAlert}</div>}
         <SubmitBtn label={t.seeAll} onClick={()=>nav("feed")}/>
         <button onClick={()=>nav("home")} style={{background:"none",border:"none",color:C.muted,fontSize:13,cursor:"pointer",marginTop:14}}>{t.backHome}</button>
       </div>
