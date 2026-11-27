@@ -283,6 +283,47 @@ const MOCK_MSGS = [
 
 type Listing = typeof MOCK[0];
 
+// ─── SUPABASE (REST, без доп. библиотек) ──────────────────────────────────────
+const SB_URL = (process.env.REACT_APP_SUPABASE_URL || "").replace(/\/$/,"");
+const SB_KEY = process.env.REACT_APP_SUPABASE_ANON_KEY || "";
+const SB_ON = !!(SB_URL && SB_KEY);
+const sbHeaders = () => ({apikey:SB_KEY, Authorization:`Bearer ${SB_KEY}`, "Content-Type":"application/json"});
+const petIcon = (type:string, petType:string|null) => type==="driver" ? "🚐" : (PET_TYPES.find(p=>p.en===petType)?.icon || "🐾");
+const fmtDate = (d:any) => {
+  if(!d) return "";
+  const x = new Date(String(d).length===10 ? d+"T12:00:00" : d);
+  return isNaN(x.getTime()) ? String(d) : x.toLocaleDateString("en-US",{month:"short",day:"numeric"});
+};
+const fromRow = (r:any): Listing => {
+  const type = r.type || "owner";
+  const petType = r.pet_type ?? null;
+  return {
+    id: r.id, type,
+    from: r.from_location || "", to: r.to_location || "",
+    country: r.country || "USA",
+    animal: r.animal_name ?? null, petType,
+    weight: Number(r.weight) || 0,
+    dateFrom: fmtDate(r.date_from), dateTo: fmtDate(r.date_to),
+    avatar: r.avatar || petIcon(type, petType),
+    radiusFrom: r.radius_from ?? 0, radiusTo: r.radius_to ?? 0,
+    openChat: r.open_chat ?? true, openCalls: !!r.open_calls, openSMS: !!r.open_sms,
+    user: r.user_name || "PetAlong user",
+    fbConnected: !!r.fb_connected, phoneVerified: !!r.phone_verified,
+    memberSince: r.member_since || (r.created_at ? String(new Date(r.created_at).getFullYear()) : ""),
+    rating: Number(r.rating) || 0, reviews: Number(r.reviews) || 0,
+    notes: r.notes || "",
+  } as Listing;
+};
+const sbFetchListings = async (): Promise<Listing[]> => {
+  const r = await fetch(`${SB_URL}/rest/v1/listings?select=*&order=created_at.desc`,{headers:sbHeaders()});
+  if(!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
+  return (await r.json()).map(fromRow);
+};
+const sbInsertListing = async (row:Record<string,any>) => {
+  const r = await fetch(`${SB_URL}/rest/v1/listings`,{method:"POST",headers:{...sbHeaders(),Prefer:"return=minimal"},body:JSON.stringify(row)});
+  if(!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
+};
+
 const openMaps = (a: string, b: string) => window.open(`https://www.google.com/maps/dir/${encodeURIComponent(a)}/${encodeURIComponent(b)}`,"_blank");
 
 // ─── STAR RATING ──────────────────────────────────────────────────────────────
@@ -387,9 +428,50 @@ export default function App() {
   const [oF,setOF] = useState({from:"",to:"",name:"",weight:"",petType:"Dog",d1:"",d2:"",ph:"",openChat:true,openCalls:false,openSMS:false,notes:""});
   const [dF,setDF] = useState({from:"",to:"",date:"",cap:"",ph:"",rA:50,rB:50,openChat:true,openCalls:false,openSMS:false,notes:""});
   const photoRef = useRef<HTMLInputElement>(null);
+  const [listings,setListings] = useState<Listing[]>(SB_ON ? [] : MOCK);
+  const [listLoading,setListLoading] = useState(SB_ON);
+  const [listErr,setListErr] = useState("");
+  const [posting,setPosting] = useState(false);
+  const [postErr,setPostErr] = useState("");
+  const loadListings = async () => {
+    if(!SB_ON) return;
+    setListLoading(true); setListErr("");
+    try { setListings(await sbFetchListings()); }
+    catch(e:any){ console.error("[PetAlong] load listings",e); setListErr(lang==="ru"?"Не удалось загрузить объявления":"Could not load listings"); }
+    setListLoading(false);
+  };
+  useEffect(()=>{ loadListings(); },[]);
+
+  const submitListing = async (kind:"owner"|"driver") => {
+    if(!loggedIn){ setShowLogin(true); return; }
+    setPostErr("");
+    const f:any = kind==="owner" ? oF : dF;
+    if(!f.from.trim() || !f.to.trim()){ setPostErr(lang==="ru"?"Укажите откуда и куда":"Please enter both From and To"); return; }
+    if(!SB_ON){ nav("posted"); return; }
+    const row:Record<string,any> = kind==="owner" ? {
+      type:"owner", from_location:oF.from.trim(), to_location:oF.to.trim(), country:selectedCountry,
+      animal_name:oF.name.trim()||null, pet_type:oF.petType, avatar:petIcon("owner",oF.petType), weight:oF.weight?Number(oF.weight):null,
+      date_from:oF.d1||null, date_to:oF.d2||null, notes:oF.notes.trim()||null,
+      open_chat:oF.openChat, open_calls:oF.openCalls, open_sms:oF.openSMS,
+    } : {
+      type:"driver", avatar:"🚐", from_location:dF.from.trim(), to_location:dF.to.trim(), country:selectedCountry,
+      weight:dF.cap?Number(dF.cap):null, date_from:dF.date||null,
+      radius_from:dF.rA, radius_to:dF.rB, notes:dF.notes.trim()||null,
+      open_chat:dF.openChat, open_calls:dF.openCalls, open_sms:dF.openSMS,
+    };
+    row.user_name = userName || "PetAlong user";
+    row.member_since = String(new Date().getFullYear());
+    row.rating = 0; row.reviews = 0;
+    row.fb_connected = !!userName;
+    row.phone_verified = !userName && loggedIn;
+    setPosting(true);
+    try { await sbInsertListing(row); await loadListings(); nav("posted"); }
+    catch(e:any){ console.error("[PetAlong] post listing",e); setPostErr(lang==="ru"?"Не удалось сохранить объявление, попробуйте ещё раз":"Could not save the listing, please try again"); }
+    setPosting(false);
+  };
   const t = T[lang];
 
-  const filtered = MOCK.filter(l => {
+  const filtered = listings.filter(l => {
     if(filter==="owner" && l.type!=="owner") return false;
     if(filter==="driver" && l.type!=="driver") return false;
     if(filterCountry!=="all" && l.country!==filterCountry) return false;
@@ -606,8 +688,7 @@ export default function App() {
           <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8,cursor:"pointer"}} onClick={()=>{setProfileUser(l);nav("profile-user");}}>
             <div style={{width:22,height:22,borderRadius:"50%",background:`linear-gradient(135deg,${C.blue},${C.purple})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:700,color:C.white,flexShrink:0}}>{l.user[0]}</div>
             <span style={{fontSize:13,color:C.muted,fontWeight:500}}>{l.user}</span>
-            <Stars rating={l.rating}/>
-            <span style={{fontSize:11,color:C.muted2}}>({l.reviews})</span>
+            {l.reviews>0 ? <><Stars rating={l.rating}/><span style={{fontSize:11,color:C.muted2}}>({l.reviews})</span></> : <span style={{fontSize:11,color:C.green}}>New</span>}
           </div>
           <TrustBadges l={l} t={t}/>
           {l.notes && <div style={{fontSize:12,color:C.muted,marginTop:8,fontStyle:"italic" as const}}>"{l.notes}"</div>}
@@ -733,7 +814,9 @@ export default function App() {
           </div>
         </div>
         {filtered.map(l=><ListingCard key={l.id} l={l}/>)}
-        {filtered.length===0 && <div style={{textAlign:"center" as const,padding:"60px 20px",color:C.muted}}>No listings found. Try adjusting filters.</div>}
+        {listLoading && <div style={{textAlign:"center" as const,padding:"60px 20px",color:C.muted}}>{lang==="ru"?"Загрузка…":"Loading…"}</div>}
+        {listErr && <div style={{textAlign:"center" as const,padding:"20px",color:C.red}}>{listErr}</div>}
+        {!listLoading && !listErr && filtered.length===0 && <div style={{textAlign:"center" as const,padding:"60px 20px",color:C.muted}}>No listings found. Try adjusting filters.</div>}
       </div>
       <Footer/>
     </div>
@@ -784,7 +867,8 @@ export default function App() {
         <Toggle label={t.openCalls} checked={oF.openCalls} onChange={()=>setOF({...oF,openCalls:!oF.openCalls})}/>
         <Toggle label={t.openSMS} checked={oF.openSMS} onChange={()=>setOF({...oF,openSMS:!oF.openSMS})}/>
         {(oF.openCalls||oF.openSMS) && <Field label={t.phone} ph={t.phonePh} type="tel" val={oF.ph} onChange={e=>setOF({...oF,ph:e.target.value})}/>}
-        <SubmitBtn label={t.post} onClick={()=>{if(!loggedIn){setShowLogin(true);return;}nav("posted");}}/>
+        {postErr&&<div style={{color:C.red,fontSize:13,marginTop:8}}>{postErr}</div>}
+        <SubmitBtn label={posting?"...":t.post} onClick={()=>{if(!posting)submitListing("owner");}}/>
       </div>
       <Footer/>
     </div>
@@ -818,7 +902,8 @@ export default function App() {
         <Toggle label={t.openCalls} checked={dF.openCalls} onChange={()=>setDF({...dF,openCalls:!dF.openCalls})}/>
         <Toggle label={t.openSMS} checked={dF.openSMS} onChange={()=>setDF({...dF,openSMS:!dF.openSMS})}/>
         {(dF.openCalls||dF.openSMS)&&<Field label={t.phone} ph={t.phonePh} type="tel" val={dF.ph} onChange={e=>setDF({...dF,ph:e.target.value})}/>}
-        <SubmitBtn label={t.postD} onClick={()=>{if(!loggedIn){setShowLogin(true);return;}nav("posted");}}/>
+        {postErr&&<div style={{color:C.red,fontSize:13,marginTop:8}}>{postErr}</div>}
+        <SubmitBtn label={posting?"...":t.postD} onClick={()=>{if(!posting)submitListing("driver");}}/>
       </div>
       <Footer/>
     </div>
@@ -883,8 +968,7 @@ export default function App() {
             <div style={{width:64,height:64,borderRadius:"50%",background:`linear-gradient(135deg,${C.blue},${C.purple})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,fontWeight:900,color:C.white,flexShrink:0}}>{profileUser.user[0]}</div>
             <div>
               <div style={{fontWeight:800,fontSize:20,color:C.white,marginBottom:4}}>{profileUser.user}</div>
-              <Stars rating={profileUser.rating}/>
-              <span style={{fontSize:12,color:C.muted,marginLeft:8}}>({profileUser.reviews} reviews)</span>
+              {profileUser.reviews>0 ? <><Stars rating={profileUser.rating}/><span style={{fontSize:12,color:C.muted,marginLeft:8}}>({profileUser.reviews} reviews)</span></> : <span style={{fontSize:12,color:C.muted}}>{t.noRatings}</span>}
             </div>
           </div>
           <TrustBadges l={profileUser} t={t}/>
