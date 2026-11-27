@@ -43,7 +43,7 @@ const T = {
     howTitle:"How PetAlong works",
     how:[
       {icon:"📋",t:"Post your listing",d:"Owner posts pet details with photo. Driver posts route and detour radius. Takes 2 minutes."},
-      {icon:"🔍",t:"Smart matching",d:"PetAlong automatically notifies you when a driver's route matches your pet's journey — or vice versa."},
+      {icon:"🔍",t:"Find a match",d:"Browse live listings and filter by type, country and pet to find a driver or a pet on your route."},
       {icon:"💬",t:"Connect directly",d:"Chat in-app, call or SMS. You decide how to communicate. Agree on price and details between yourselves."},
       {icon:"🐾",t:"Pet travels safely",d:"Driver takes pet along their existing route. Owner gets peace of mind. Everyone saves money."},
     ],
@@ -183,7 +183,7 @@ privacy@petalonggo.com`,
     howTitle:"Как работает PetAlong",
     how:[
       {icon:"📋",t:"Размести объявление",d:"Хозяин добавляет питомца с фото. Водитель — маршрут и радиус отклонения. Занимает 2 минуты."},
-      {icon:"🔍",t:"Умные совпадения",d:"PetAlong автоматически уведомляет когда маршрут водителя совпадает с маршрутом питомца — и наоборот."},
+      {icon:"🔍",t:"Найдите попутчика",d:"Смотрите объявления и фильтруйте по типу, стране и виду питомца, чтобы найти водителя или питомца на своём маршруте."},
       {icon:"💬",t:"Связь напрямую",d:"Чат в приложении, звонок или SMS. Вы сами выбираете. Цену и детали договариваетесь между собой."},
       {icon:"🐾",t:"Питомец едет попутно",d:"Водитель берёт питомца по пути. Хозяин спокоен. Все экономят деньги."},
     ],
