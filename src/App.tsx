@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { createClient } from "@supabase/supabase-js";
 
 // ─── COLORS ───────────────────────────────────────────────────────────────────
 const C = {
@@ -273,21 +274,13 @@ const MOCK = [
   {id:6,type:"owner",from:"Berlin",to:"Munich",country:"Germany",animal:"Luna",petType:"Cat",weight:8,dateFrom:"Jun 15",dateTo:"Jun 15",avatar:"🐈",openChat:true,openCalls:false,openSMS:true,user:"Anna S.",fbConnected:true,phoneVerified:true,memberSince:"2024",rating:5.0,reviews:2,notes:""},
 ];
 
-const MOCK_MSGS = [
-  {id:1,from:"them",text:"Hi! I saw your listing. I'm driving from Chicago to Miami on June 4. I can take Buddy along!",time:"10:32 AM"},
-  {id:2,from:"me",text:"That's perfect! What's your rate?",time:"10:35 AM"},
-  {id:3,from:"them",text:"I'd do $150 for the trip. Buddy would ride in the cabin with me the whole time 🐕",time:"10:37 AM"},
-  {id:4,from:"me",text:"Sounds great. Are you verified on the platform?",time:"10:38 AM"},
-  {id:5,from:"them",text:"Yes! Facebook connected and phone verified. 5-star rating with 23 reviews. Feel free to check my profile.",time:"10:39 AM"},
-];
 
-type Listing = typeof MOCK[0];
+type Listing = typeof MOCK[0] & {ownerId?: string|null};
 
 // ─── SUPABASE (REST, без доп. библиотек) ──────────────────────────────────────
 const SB_URL = (process.env.REACT_APP_SUPABASE_URL || "").replace(/\/$/,"");
 const SB_KEY = process.env.REACT_APP_SUPABASE_ANON_KEY || "";
 const SB_ON = !!(SB_URL && SB_KEY);
-const sbHeaders = () => ({apikey:SB_KEY, Authorization:`Bearer ${SB_KEY}`, "Content-Type":"application/json"});
 const petIcon = (type:string, petType:string|null) => type==="driver" ? "🚐" : (PET_TYPES.find(p=>p.en===petType)?.icon || "🐾");
 const fmtDate = (d:any) => {
   if(!d) return "";
@@ -312,25 +305,59 @@ const fromRow = (r:any): Listing => {
     memberSince: r.member_since || (r.created_at ? String(new Date(r.created_at).getFullYear()) : ""),
     rating: Number(r.rating) || 0, reviews: Number(r.reviews) || 0,
     notes: r.notes || "",
+    ownerId: r.owner_id || null,
   } as Listing;
 };
+const sb = SB_ON ? createClient(SB_URL, SB_KEY) : null;
+// Каждому браузеру — свой скрытый ID (анонимная сессия Supabase). По нему база отдаёт сообщения только участникам.
+const getMyId = async (): Promise<string|null> => {
+  if(!sb) return null;
+  const { data } = await sb.auth.getSession();
+  return data.session ? data.session.user.id : null;
+};
+const ensureSession = async (): Promise<string|null> => {
+  if(!sb) return null;
+  const existing = await getMyId();
+  if(existing) return existing;
+  const { data, error } = await sb.auth.signInAnonymously();
+  if(error) throw error;
+  return data.user ? data.user.id : null;
+};
 const sbFetchListings = async (): Promise<Listing[]> => {
-  const r = await fetch(`${SB_URL}/rest/v1/listings?select=*&order=created_at.desc`,{headers:sbHeaders()});
-  if(!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
-  return (await r.json()).map(fromRow);
+  const { data, error } = await sb!.from("listings").select("*").order("created_at",{ascending:false});
+  if(error) throw error;
+  return (data||[]).map(fromRow);
 };
 const sbInsertListing = async (row:Record<string,any>): Promise<string|null> => {
-  const r = await fetch(`${SB_URL}/rest/v1/listings?select=id`,{method:"POST",headers:{...sbHeaders(),Prefer:"return=representation"},body:JSON.stringify(row)});
-  if(!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
-  const d = await r.json(); return d && d[0] ? d[0].id : null;
+  await ensureSession();
+  const { data, error } = await sb!.from("listings").insert(row).select("id").single();
+  if(error) throw error;
+  return data ? (data as any).id : null;
+};
+const sbDeleteListing = async (id:string) => {
+  const { error } = await sb!.from("listings").delete().eq("id", id);
+  if(error) throw error;
 };
 const sbInsertReport = async (row:Record<string,any>) => {
-  const r = await fetch(`${SB_URL}/rest/v1/reports`,{method:"POST",headers:{...sbHeaders(),Prefer:"return=minimal"},body:JSON.stringify(row)});
-  if(!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
+  const { error } = await sb!.from("reports").insert(row);
+  if(error) throw error;
 };
-const MY_KEY = "petalong_my_listings";
-const getMyIds = (): string[] => { try { return JSON.parse(localStorage.getItem(MY_KEY)||"[]"); } catch(e){ return []; } };
-const addMyId = (id:string) => { try { localStorage.setItem(MY_KEY, JSON.stringify([id, ...getMyIds()])); } catch(e){} };
+type Msg = {id:string; listing_id:string|null; sender_id:string; recipient_id:string; sender_name:string|null; body:string; created_at:string; read_at:string|null};
+const sbFetchMyMessages = async (): Promise<Msg[]> => {
+  const { data, error } = await sb!.from("messages").select("*").order("created_at",{ascending:true}).limit(1000);
+  if(error) throw error;
+  return (data||[]) as Msg[];
+};
+const sbSendMessage = async (row:{listing_id:string; recipient_id:string; sender_name:string; body:string}) => {
+  await ensureSession();
+  const { error } = await sb!.from("messages").insert(row);
+  if(error) throw error;
+};
+const sbMarkRead = async (listingId:string, otherId:string, myId:string) => {
+  await sb!.from("messages").update({read_at:new Date().toISOString()})
+    .eq("listing_id", listingId).eq("sender_id", otherId).eq("recipient_id", myId).is("read_at", null);
+};
+const LOGIN_KEY = "petalong_login";
 
 const openMaps = (a: string, b: string) => window.open(`https://www.google.com/maps/dir/${encodeURIComponent(a)}/${encodeURIComponent(b)}`,"_blank");
 
@@ -431,6 +458,7 @@ export default function App() {
           if(user && user.name) setUserName(user.name);
           if(user && user.picture && user.picture.data) setUserPhoto(user.picture.data.url);
           setLoggedIn(true); setShowLogin(false); setLoginStep("main");
+          rememberLogin(user && user.name ? user.name : "", user && user.picture && user.picture.data ? user.picture.data.url : "");
         });
       } else {
         setLoginErr(lang==="ru"?"Вход через Facebook отменён":"Facebook login cancelled");
@@ -469,14 +497,19 @@ export default function App() {
         body:JSON.stringify({phone:loginPhone,code:loginCode})
       });
       const data = await r.json();
-      if(r.ok && data.success){ setLoggedIn(true); setShowLogin(false); setLoginStep("main"); }
+      if(r.ok && data.success){ setLoggedIn(true); setShowLogin(false); setLoginStep("main"); rememberLogin("", ""); }
       else { setLoginErr(data.error || (lang==="ru"?"Неверный код":"Invalid code")); }
     } catch(e){ setLoginErr(lang==="ru"?"Ошибка сети":"Network error"); }
     setLoginLoading(false);
   };
 
   const [chatWith,setChatWith] = useState<Listing|null>(null);
-  const [messages,setMessages] = useState<typeof MOCK_MSGS>([]);
+  const [myId,setMyId] = useState<string|null>(null);
+  const [allMsgs,setAllMsgs] = useState<Msg[]>([]);
+  const [chatOther,setChatOther] = useState<{id:string,name:string}|null>(null);
+  const [chatErr,setChatErr] = useState("");
+  const [sending,setSending] = useState(false);
+  const [confirmDel,setConfirmDel] = useState<string|null>(null);
   const [newMsg,setNewMsg] = useState("");
   const [petPhoto,setPetPhoto] = useState<string|null>(null);
   const [showReport,setShowReport] = useState<Listing|null>(null);
@@ -504,6 +537,65 @@ export default function App() {
   };
   useEffect(()=>{ loadListings(); },[]);
 
+  // восстановить вход после перезагрузки страницы
+  useEffect(()=>{
+    try { const saved = JSON.parse(localStorage.getItem(LOGIN_KEY)||"null");
+      if(saved){ setLoggedIn(true); setUserName(saved.name||""); setUserPhoto(saved.photo||""); } } catch(e){}
+    getMyId().then(id=>setMyId(id)).catch(()=>{});
+  },[]);
+  const rememberLogin = (name:string, photo:string) => {
+    try { localStorage.setItem(LOGIN_KEY, JSON.stringify({name,photo})); } catch(e){}
+    ensureSession().then(id=>setMyId(id)).catch(e=>console.error("[PetAlong] session",e));
+  };
+  const loadMsgs = async () => {
+    if(!SB_ON || !myId) return;
+    try { setAllMsgs(await sbFetchMyMessages()); } catch(e){ console.error("[PetAlong] messages",e); }
+  };
+  useEffect(()=>{
+    if(!myId) return;
+    loadMsgs();
+    const ms = view==="chat" ? 4000 : 30000;
+    const timer = setInterval(loadMsgs, ms);
+    return ()=>clearInterval(timer);
+  },[myId, view]); // eslint-disable-line
+  const unreadCount = allMsgs.filter(m=>m.recipient_id===myId && !m.read_at).length;
+  const threadMsgs = (chatWith && chatOther && myId) ? allMsgs.filter(m=>m.listing_id===String(chatWith.id) &&
+    ((m.sender_id===myId && m.recipient_id===chatOther.id) || (m.sender_id===chatOther.id && m.recipient_id===myId))) : [];
+  useEffect(()=>{
+    if(view==="chat" && chatWith && chatOther && myId && threadMsgs.some(m=>m.recipient_id===myId && !m.read_at)){
+      sbMarkRead(String(chatWith.id), chatOther.id, myId).then(loadMsgs).catch(()=>{});
+    }
+  },[view, allMsgs.length]); // eslint-disable-line
+  const openChat = (l:Listing, other:{id:string,name:string}) => {
+    if(!loggedIn){ setShowLogin(true); return; }
+    setChatWith(l); setChatOther(other); setChatErr(""); nav("chat");
+  };
+  const sendMsg = async () => {
+    const body = newMsg.trim();
+    if(!body || !chatWith || !chatOther || sending) return;
+    setSending(true); setChatErr("");
+    try {
+      await sbSendMessage({listing_id:String(chatWith.id), recipient_id:chatOther.id, sender_name:userName||(lang==="ru"?"Пользователь PetAlong":"PetAlong user"), body});
+      setNewMsg(""); if(!myId) setMyId(await getMyId()); await loadMsgs();
+    } catch(e){ console.error("[PetAlong] send",e); setChatErr(lang==="ru"?"Не удалось отправить, попробуйте ещё раз":"Could not send, please try again"); }
+    setSending(false);
+  };
+  // список переписок: по объявлению + собеседнику
+  const conversations = (()=>{
+    if(!myId) return [] as {key:string,listingId:string,otherId:string,otherName:string,last:Msg,unread:number}[];
+    const map: Record<string,{key:string,listingId:string,otherId:string,otherName:string,last:Msg,unread:number}> = {};
+    for(const m of allMsgs){
+      const otherId = m.sender_id===myId ? m.recipient_id : m.sender_id;
+      const key = (m.listing_id||"")+"|"+otherId;
+      const cur = map[key] || {key, listingId:m.listing_id||"", otherId, otherName:"", last:m, unread:0};
+      if(m.sender_id!==myId && m.sender_name) cur.otherName = m.sender_name;
+      cur.last = m;
+      if(m.recipient_id===myId && !m.read_at) cur.unread++;
+      map[key] = cur;
+    }
+    return Object.values(map).sort((a,b)=>b.last.created_at.localeCompare(a.last.created_at));
+  })();
+
   const submitListing = async (kind:"owner"|"driver") => {
     if(!loggedIn){ setShowLogin(true); return; }
     setPostErr("");
@@ -527,7 +619,7 @@ export default function App() {
     row.fb_connected = !!userName;
     row.phone_verified = !userName && loggedIn;
     setPosting(true);
-    try { const id = await sbInsertListing(row); if(id) addMyId(String(id)); await loadListings(); nav("posted"); }
+    try { await sbInsertListing(row); setMyId(await getMyId()); await loadListings(); nav("posted"); }
     catch(e:any){ console.error("[PetAlong] post listing",e); setPostErr(lang==="ru"?"Не удалось сохранить объявление, попробуйте ещё раз":"Could not save the listing, please try again"); }
     setPosting(false);
   };
@@ -555,6 +647,7 @@ export default function App() {
         {showPost && <button onClick={()=>nav("owner")} style={{background:C.orange,border:"none",borderRadius:100,padding:"7px 16px",color:C.bg,fontWeight:700,fontSize:12,cursor:"pointer"}}>{t.addPost}</button>}
         {loggedIn
           ? <div style={{display:"flex",gap:8,alignItems:"center"}}>
+              {unreadCount>0 && <div onClick={()=>nav("profile-me")} style={{background:C.red,color:C.white,borderRadius:100,padding:"2px 8px",fontSize:11,fontWeight:700,cursor:"pointer"}}>💬 {unreadCount}</div>}
               <div onClick={()=>nav("profile-me")} style={{width:32,height:32,borderRadius:"50%",background:userPhoto?`url(${userPhoto}) center/cover`:`linear-gradient(135deg,${C.orange},${C.red})`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:14,fontWeight:700,color:C.bg}}>{userPhoto?"":(userName?userName[0]:"V")}</div>
             </div>
           : <button onClick={()=>setShowLogin(true)} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:100,padding:"6px 14px",color:C.muted,fontSize:12,cursor:"pointer",fontWeight:500}}>{t.signIn}</button>
@@ -704,7 +797,7 @@ export default function App() {
           {l.notes && <div style={{fontSize:12,color:C.muted,marginTop:8,fontStyle:"italic" as const}}>"{l.notes}"</div>}
           <div style={{display:"flex",gap:6,flexWrap:"wrap" as const,marginTop:12}}>
             <button onClick={()=>openMaps(l.from,l.to)} style={{background:"transparent",border:`1px solid #238636`,color:C.green,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer",fontWeight:600}}>{t.viewMap}</button>
-            {l.openChat && <button onClick={()=>{if(!loggedIn){setShowLogin(true);return;}setChatWith(l);nav("chat");}} style={{background:C.orange,border:"none",color:C.bg,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer",fontWeight:700}}>{t.chatBtn}</button>}
+            {SB_ON && l.openChat && l.ownerId && l.ownerId!==myId && <button onClick={()=>openChat(l,{id:String(l.ownerId),name:l.user})} style={{background:C.orange,border:"none",color:C.bg,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer",fontWeight:700}}>{t.chatBtn}</button>}
             <button onClick={()=>{setShowReport(l);setReportReason("");}} style={{background:"transparent",border:`1px solid ${C.border}`,color:C.muted2,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer"}}>{t.reportBtn}</button>
           </div>
         </div>
@@ -931,35 +1024,33 @@ export default function App() {
   );
 
   // CHAT
-  if(view==="chat"&&chatWith) return (
+  if(view==="chat"&&chatWith&&chatOther) return (
     <div style={{minHeight:"100vh",background:C.bg,color:C.white,fontFamily:"'DM Sans',system-ui,sans-serif",display:"flex",flexDirection:"column" as const}}>
       <div style={{display:"flex",alignItems:"center",gap:12,padding:"14px 20px",borderBottom:`1px solid ${C.border2}`,background:"rgba(13,17,23,.97)",position:"sticky",top:0,zIndex:100}}>
-        <button onClick={()=>nav("feed")} style={{background:"none",border:"none",color:C.muted,fontSize:20,cursor:"pointer",padding:0}}>←</button>
-        <div style={{width:36,height:36,borderRadius:"50%",background:`linear-gradient(135deg,${C.orange},${C.red})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:700,color:C.bg,cursor:"pointer"}} onClick={()=>{setProfileUser(chatWith);nav("profile-user");}}>{chatWith.user[0]}</div>
-        <div style={{flex:1}}>
-          <div style={{fontWeight:700,fontSize:15,color:C.white,cursor:"pointer"}} onClick={()=>{setProfileUser(chatWith);nav("profile-user");}}>{chatWith.user}</div>
-          <div style={{fontSize:11,color:C.muted}}>{chatWith.from} → {chatWith.to}</div>
+        <button onClick={()=>nav(chatWith.ownerId===myId?"profile-me":"feed")} style={{background:"none",border:"none",color:C.muted,fontSize:20,cursor:"pointer",padding:0}}>←</button>
+        <div style={{width:36,height:36,borderRadius:"50%",background:`linear-gradient(135deg,${C.orange},${C.red})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:700,color:C.bg}}>{(chatOther.name||"?")[0]}</div>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontWeight:700,fontSize:15,color:C.white}}>{chatOther.name||(lang==="ru"?"Пользователь PetAlong":"PetAlong user")}</div>
+          <div style={{fontSize:11,color:C.muted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const}}>{chatWith.avatar} {chatWith.from} → {chatWith.to}</div>
         </div>
       </div>
-      <div style={{flex:1,padding:"20px 16px",overflowY:"auto" as const,display:"flex",flexDirection:"column" as const,gap:10}}>
+      <div style={{flex:1,padding:"20px 16px",overflowY:"auto" as const,display:"flex",flexDirection:"column" as const,gap:10,maxWidth:720,width:"100%",margin:"0 auto",boxSizing:"border-box" as const}}>
         <div style={{textAlign:"center" as const,fontSize:11,color:C.muted,padding:"6px 16px",background:C.card,borderRadius:100,alignSelf:"center",border:`1px solid ${C.border2}`}}>
-          🔒 PetAlong connects people. All arrangements are your own responsibility.
+          {lang==="ru"?"🔒 PetAlong только соединяет людей. Все договорённости — под вашу ответственность.":"🔒 PetAlong connects people. All arrangements are your own responsibility."}
         </div>
-        <div style={{textAlign:"center" as const,fontSize:12,color:C.yellow,padding:"8px 14px",background:"rgba(227,179,65,.1)",borderRadius:10,alignSelf:"center",border:"1px solid rgba(227,179,65,.3)",maxWidth:420}}>
-          {lang==="ru"?"Чат пока в тестовом режиме: сообщения не доставляются собеседнику.":"Chat is in test mode: messages are not delivered to the other person yet."}
-        </div>
-        {messages.map(m=>(
-          <div key={m.id} style={{display:"flex",justifyContent:m.from==="me"?"flex-end":"flex-start"}}>
-            <div style={{maxWidth:"78%",background:m.from==="me"?C.orange:C.card,color:m.from==="me"?"#0d1117":"#c9d1d9",borderRadius:m.from==="me"?"18px 18px 4px 18px":"18px 18px 18px 4px",padding:"10px 14px",fontSize:14,lineHeight:1.5}}>
-              {m.text}
-              <div style={{fontSize:10,opacity:.6,marginTop:4,textAlign:"right" as const}}>{m.time}</div>
+        {threadMsgs.length===0 && <div style={{textAlign:"center" as const,fontSize:13,color:C.muted,marginTop:20}}>{lang==="ru"?"Напишите первое сообщение":"Send the first message"}</div>}
+        {threadMsgs.map(m=>{ const mine = m.sender_id===myId; return (
+          <div key={m.id} style={{display:"flex",justifyContent:mine?"flex-end":"flex-start"}}>
+            <div style={{maxWidth:"78%",background:mine?C.orange:C.card,color:mine?"#0d1117":"#c9d1d9",borderRadius:mine?"18px 18px 4px 18px":"18px 18px 18px 4px",padding:"10px 14px",fontSize:14,lineHeight:1.5,whiteSpace:"pre-wrap" as const,wordBreak:"break-word" as const}}>
+              {m.body}
+              <div style={{fontSize:10,opacity:.6,marginTop:4,textAlign:"right" as const}}>{new Date(m.created_at).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div>
             </div>
-          </div>
-        ))}
+          </div>); })}
+        {chatErr && <div style={{color:C.red,fontSize:13,textAlign:"center" as const}}>{chatErr}</div>}
       </div>
-      <div style={{padding:"12px 16px",borderTop:`1px solid ${C.border2}`,background:"rgba(13,17,23,.97)",display:"flex",gap:10}}>
-        <input value={newMsg} onChange={e=>setNewMsg(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&newMsg.trim()){setMessages([...messages,{id:Date.now(),from:"me",text:newMsg,time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}]);setNewMsg("");}}} placeholder={t.chatPh} style={{...INP,flex:1,padding:"11px 14px",borderRadius:100}}/>
-        <button onClick={()=>{if(newMsg.trim()){setMessages([...messages,{id:Date.now(),from:"me",text:newMsg,time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}]);setNewMsg("");}}} style={{background:C.orange,border:"none",borderRadius:"50%",width:44,height:44,cursor:"pointer",fontSize:18,flexShrink:0,color:C.bg,fontWeight:700}}>↑</button>
+      <div style={{padding:"12px 16px",borderTop:`1px solid ${C.border2}`,background:"rgba(13,17,23,.97)",display:"flex",gap:10,position:"sticky",bottom:0}}>
+        <input value={newMsg} maxLength={2000} onChange={e=>setNewMsg(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")sendMsg();}} placeholder={t.chatPh} style={{...INP,flex:1,padding:"11px 14px",borderRadius:100}}/>
+        <button onClick={sendMsg} disabled={sending} style={{background:C.orange,border:"none",borderRadius:"50%",width:44,height:44,cursor:"pointer",fontSize:18,flexShrink:0,color:C.bg,fontWeight:700,opacity:sending?.5:1}}>↑</button>
       </div>
     </div>
   );
@@ -1012,12 +1103,35 @@ export default function App() {
           </div>
         </div>
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:20,marginBottom:16}}>
+          <div style={{fontWeight:700,fontSize:11,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const}}>{lang==="ru"?"Сообщения":"Messages"}</div>
+          {conversations.length===0 && <div style={{color:C.muted,fontSize:13,textAlign:"center" as const,padding:"12px 0"}}>{lang==="ru"?"Пока нет сообщений":"No messages yet"}</div>}
+          {conversations.map(c=>{ const l = listings.find(x=>String(x.id)===c.listingId); if(!l) return null;
+            const name = c.otherName || (l.ownerId===c.otherId ? l.user : (lang==="ru"?"Пользователь PetAlong":"PetAlong user"));
+            return (
+            <div key={c.key} onClick={()=>openChat(l,{id:c.otherId,name})} style={{display:"flex",gap:12,alignItems:"center",padding:"12px 4px",borderBottom:`1px solid ${C.border2}`,cursor:"pointer"}}>
+              <div style={{fontSize:22}}>{l.avatar}</div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontSize:14,fontWeight:600,color:C.white}}>{name} <span style={{fontWeight:400,color:C.muted,fontSize:12}}>· {l.from.split(",")[0]} → {l.to.split(",")[0]}</span></div>
+                <div style={{fontSize:13,color:C.muted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const}}>{c.last.sender_id===myId?(lang==="ru"?"Вы: ":"You: "):""}{c.last.body}</div>
+              </div>
+              {c.unread>0 && <div style={{background:C.red,color:C.white,borderRadius:100,padding:"2px 8px",fontSize:11,fontWeight:700}}>{c.unread}</div>}
+            </div>); })}
+        </div>
+        <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:20,marginBottom:16}}>
           <div style={{fontWeight:700,fontSize:11,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const}}>{t.myListings}</div>
-          {(()=>{ const ids=getMyIds(); const mine=listings.filter(x=>ids.includes(String(x.id)));
-            return mine.length ? mine.map(x=><ListingCard key={String(x.id)} l={x}/>) : <div style={{color:C.muted,fontSize:13,textAlign:"center" as const,padding:"20px 0"}}>{t.noListings}</div>; })()}
+          {(()=>{ const mine=listings.filter(x=>myId && x.ownerId===myId);
+            return mine.length ? mine.map(x=><div key={String(x.id)}>
+              <ListingCard l={x}/>
+              <div style={{textAlign:"right" as const,marginTop:-4,marginBottom:12}}>
+                {confirmDel===String(x.id)
+                  ? <><span style={{fontSize:12,color:C.muted,marginRight:8}}>{lang==="ru"?"Удалить навсегда?":"Delete for good?"}</span>
+                      <button onClick={async()=>{try{await sbDeleteListing(String(x.id));setConfirmDel(null);await loadListings();}catch(e){console.error(e);}}} style={{background:C.red,border:"none",color:C.white,borderRadius:8,padding:"5px 10px",fontSize:12,cursor:"pointer",marginRight:6}}>{lang==="ru"?"Да, удалить":"Yes, delete"}</button>
+                      <button onClick={()=>setConfirmDel(null)} style={{background:"transparent",border:`1px solid ${C.border}`,color:C.muted,borderRadius:8,padding:"5px 10px",fontSize:12,cursor:"pointer"}}>{lang==="ru"?"Отмена":"Cancel"}</button></>
+                  : <button onClick={()=>setConfirmDel(String(x.id))} style={{background:"transparent",border:`1px solid ${C.border}`,color:C.muted2,borderRadius:8,padding:"5px 10px",fontSize:12,cursor:"pointer"}}>{lang==="ru"?"Удалить объявление":"Delete listing"}</button>}
+              </div></div>) : <div style={{color:C.muted,fontSize:13,textAlign:"center" as const,padding:"20px 0"}}>{t.noListings}</div>; })()}
           <SubmitBtn label={t.addPost} onClick={()=>nav("owner")}/>
         </div>
-        <button onClick={()=>{setLoggedIn(false);setUserName("");setUserPhoto("");nav("home");}} style={{width:"100%",background:"transparent",border:`1px solid ${C.red}`,borderRadius:12,padding:14,color:C.red,fontWeight:600,cursor:"pointer",fontSize:14}}>{t.signOut}</button>
+        <button onClick={()=>{setLoggedIn(false);setUserName("");setUserPhoto("");try{localStorage.removeItem(LOGIN_KEY);}catch(e){}nav("home");}} style={{width:"100%",background:"transparent",border:`1px solid ${C.red}`,borderRadius:12,padding:14,color:C.red,fontWeight:600,cursor:"pointer",fontSize:14}}>{t.signOut}</button>
       </div>
       <Footer/>
     </div>
