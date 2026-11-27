@@ -326,6 +326,60 @@ const sbInsertListing = async (row:Record<string,any>) => {
 
 const openMaps = (a: string, b: string) => window.open(`https://www.google.com/maps/dir/${encodeURIComponent(a)}/${encodeURIComponent(b)}`,"_blank");
 
+// ─── FORM PARTS (вынесены из App, чтобы поля не теряли фокус) ───────────────
+const Field = ({label,ph,val,onChange,type="text",multiline=false}:{label:string,ph:string,val:string,onChange:(e:any)=>void,type?:string,multiline?:boolean}) => (
+  <div style={{marginBottom:16}}>
+    <div style={{fontSize:10,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted,marginBottom:7,fontWeight:600}}>{label}</div>
+    {multiline
+      ? <textarea placeholder={ph} value={val} onChange={onChange} rows={3} style={{...INP,resize:"none" as const}}/>
+      : <input type={type} placeholder={ph} value={val} onChange={onChange} style={INP}
+          onFocus={(e)=>{e.target.style.borderColor=C.orange;e.target.style.boxShadow=`0 0 0 3px rgba(240,160,48,.15)`;}}
+          onBlur={(e)=>{e.target.style.borderColor="#d0d7de";e.target.style.boxShadow="none";}}/>
+    }
+  </div>
+);
+
+const Toggle = ({label,sub,checked,onChange}:{label:string,sub?:string,checked:boolean,onChange:()=>void}) => (
+  <div onClick={onChange} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 14px",background:C.card,border:`1px solid ${checked?C.green:C.border}`,borderRadius:10,marginBottom:10,cursor:"pointer",transition:"border-color .2s"}}>
+    <div>
+      <div style={{fontSize:14,color:C.white,fontWeight:500}}>{label}</div>
+      {sub && <div style={{fontSize:12,color:C.muted,marginTop:2}}>{sub}</div>}
+    </div>
+    <div style={{width:42,height:22,borderRadius:11,background:checked?C.green:C.border,position:"relative",transition:"background .2s",flexShrink:0}}>
+      <div style={{width:16,height:16,borderRadius:"50%",background:C.white,position:"absolute",top:3,left:checked?23:3,transition:"left .2s"}}/>
+    </div>
+  </div>
+);
+
+const Divider = ({label}:{label:string}) => (
+  <div style={{display:"flex",alignItems:"center",gap:12,margin:"20px 0"}}>
+    <div style={{flex:1,height:1,background:C.border}}/>
+    <span style={{fontSize:10,letterSpacing:"2px",textTransform:"uppercase" as const,color:C.muted2,fontWeight:600,whiteSpace:"nowrap" as const}}>{label}</span>
+    <div style={{flex:1,height:1,background:C.border}}/>
+  </div>
+);
+
+const Slider = ({label,val,onChange,color="orange"}:{label:string,val:number,onChange:(e:any)=>void,color?:string}) => (
+  <div style={{background:C.card,border:`2px solid ${C.border}`,borderRadius:12,padding:"16px 16px 10px",marginBottom:16}}>
+    <div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}>
+      <span style={{fontSize:13,color:"#c9d1d9"}}>{label}</span>
+      <span style={{fontWeight:800,fontSize:24,color:color==="green"?C.green:C.orange}}>{val} <span style={{fontSize:12,fontWeight:500,color:C.muted}}>mi</span></span>
+    </div>
+    <input type="range" min={0} max={300} step={1} value={val} onChange={onChange} style={{width:"100%",cursor:"pointer",accentColor:color==="green"?C.green:C.orange}}/>
+    <div style={{display:"flex",justifyContent:"space-between",marginTop:4}}>
+      <span style={{fontSize:10,color:C.muted2}}>0 mi</span>
+      <span style={{fontSize:10,color:C.muted2}}>300 mi</span>
+    </div>
+  </div>
+);
+
+const SubmitBtn = ({label,onClick}:{label:string,onClick:()=>void}) => (
+  <button onClick={onClick} style={{width:"100%",background:C.orange,border:"none",borderRadius:14,padding:17,color:C.bg,fontWeight:700,fontSize:16,cursor:"pointer",marginTop:8,letterSpacing:.3}}>
+    {label}
+  </button>
+);
+
+
 // ─── STAR RATING ──────────────────────────────────────────────────────────────
 const Stars = ({rating}:{rating:number}) => (
   <span style={{color:C.yellow,fontSize:13}}>
@@ -533,52 +587,6 @@ export default function App() {
     </footer>
   );
 
-  const Field = ({label,ph,val,onChange,type="text",multiline=false}:{label:string,ph:string,val:string,onChange:(e:any)=>void,type?:string,multiline?:boolean}) => (
-    <div style={{marginBottom:16}}>
-      <div style={{fontSize:10,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted,marginBottom:7,fontWeight:600}}>{label}</div>
-      {multiline
-        ? <textarea placeholder={ph} value={val} onChange={onChange} rows={3} style={{...INP,resize:"none" as const}}/>
-        : <input type={type} placeholder={ph} value={val} onChange={onChange} style={INP}
-            onFocus={(e)=>{e.target.style.borderColor=C.orange;e.target.style.boxShadow=`0 0 0 3px rgba(240,160,48,.15)`;}}
-            onBlur={(e)=>{e.target.style.borderColor="#d0d7de";e.target.style.boxShadow="none";}}/>
-      }
-    </div>
-  );
-
-  const Toggle = ({label,sub,checked,onChange}:{label:string,sub?:string,checked:boolean,onChange:()=>void}) => (
-    <div onClick={onChange} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 14px",background:C.card,border:`1px solid ${checked?C.green:C.border}`,borderRadius:10,marginBottom:10,cursor:"pointer",transition:"border-color .2s"}}>
-      <div>
-        <div style={{fontSize:14,color:C.white,fontWeight:500}}>{label}</div>
-        {sub && <div style={{fontSize:12,color:C.muted,marginTop:2}}>{sub}</div>}
-      </div>
-      <div style={{width:42,height:22,borderRadius:11,background:checked?C.green:C.border,position:"relative",transition:"background .2s",flexShrink:0}}>
-        <div style={{width:16,height:16,borderRadius:"50%",background:C.white,position:"absolute",top:3,left:checked?23:3,transition:"left .2s"}}/>
-      </div>
-    </div>
-  );
-
-  const Divider = ({label}:{label:string}) => (
-    <div style={{display:"flex",alignItems:"center",gap:12,margin:"20px 0"}}>
-      <div style={{flex:1,height:1,background:C.border}}/>
-      <span style={{fontSize:10,letterSpacing:"2px",textTransform:"uppercase" as const,color:C.muted2,fontWeight:600,whiteSpace:"nowrap" as const}}>{label}</span>
-      <div style={{flex:1,height:1,background:C.border}}/>
-    </div>
-  );
-
-  const Slider = ({label,val,onChange,color="orange"}:{label:string,val:number,onChange:(e:any)=>void,color?:string}) => (
-    <div style={{background:C.card,border:`2px solid ${C.border}`,borderRadius:12,padding:"16px 16px 10px",marginBottom:16}}>
-      <div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}>
-        <span style={{fontSize:13,color:"#c9d1d9"}}>{label}</span>
-        <span style={{fontWeight:800,fontSize:24,color:color==="green"?C.green:C.orange}}>{val} <span style={{fontSize:12,fontWeight:500,color:C.muted}}>mi</span></span>
-      </div>
-      <input type="range" min={0} max={300} step={1} value={val} onChange={onChange} style={{width:"100%",cursor:"pointer",accentColor:color==="green"?C.green:C.orange}}/>
-      <div style={{display:"flex",justifyContent:"space-between",marginTop:4}}>
-        <span style={{fontSize:10,color:C.muted2}}>0 mi</span>
-        <span style={{fontSize:10,color:C.muted2}}>300 mi</span>
-      </div>
-    </div>
-  );
-
   const CountryPicker = () => (
     <div style={{marginBottom:16,position:"relative"}}>
       <div style={{fontSize:10,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted,marginBottom:7,fontWeight:600}}>🌍 {t.country}</div>
@@ -597,12 +605,6 @@ export default function App() {
         </div>
       )}
     </div>
-  );
-
-  const SubmitBtn = ({label,onClick}:{label:string,onClick:()=>void}) => (
-    <button onClick={onClick} style={{width:"100%",background:C.orange,border:"none",borderRadius:14,padding:17,color:C.bg,fontWeight:700,fontSize:16,cursor:"pointer",marginTop:8,letterSpacing:.3}}>
-      {label}
-    </button>
   );
 
   const BackBtn = ({to}:{to:string}) => (
@@ -709,7 +711,7 @@ export default function App() {
   // HOME
   if(view==="home") return (
     <div style={{minHeight:"100vh",background:C.bg,color:C.white,fontFamily:"'DM Sans',system-ui,sans-serif"}}>
-      {showLogin && <LoginModal/>}
+      {showLogin && LoginModal()}
       {showReport && <ReportModal/>}
       <NavBar/>
       {/* HERO */}
@@ -788,7 +790,7 @@ export default function App() {
   // FEED
   if(view==="feed") return (
     <div style={{minHeight:"100vh",background:C.bg,color:C.white,fontFamily:"'DM Sans',system-ui,sans-serif"}}>
-      {showLogin && <LoginModal/>}
+      {showLogin && LoginModal()}
       {showReport && <ReportModal/>}
       <NavBar showPost/>
       <div style={{maxWidth:680,margin:"0 auto",padding:"28px 20px 80px"}}>
@@ -825,7 +827,7 @@ export default function App() {
   // OWNER FORM
   if(view==="owner") return (
     <div style={{minHeight:"100vh",background:C.bg,color:C.white,fontFamily:"'DM Sans',system-ui,sans-serif"}}>
-      {showLogin && <LoginModal/>}
+      {showLogin && LoginModal()}
       <NavBar/>
       <div style={{maxWidth:540,margin:"0 auto",padding:"28px 20px 80px"}}>
         <BackBtn to="home"/>
@@ -839,7 +841,7 @@ export default function App() {
           </div>
           <input ref={photoRef} type="file" accept="image/*" style={{display:"none"}} onChange={e=>{const f=e.target.files?.[0];if(f){const r=new FileReader();r.onload=ev=>setPetPhoto(ev.target?.result as string);r.readAsDataURL(f);}}}/>
         </div>
-        <CountryPicker/>
+        {CountryPicker()}
         <Field label={t.pointA} ph="City or ZIP code" val={oF.from} onChange={e=>setOF({...oF,from:e.target.value})}/>
         <Field label={t.pointB} ph="City or ZIP code" val={oF.to} onChange={e=>setOF({...oF,to:e.target.value})}/>
         {oF.from&&oF.to&&<button onClick={()=>openMaps(oF.from,oF.to)} style={{width:"100%",background:"transparent",border:`1px solid #238636`,color:C.green,borderRadius:10,padding:"10px",fontSize:13,cursor:"pointer",fontWeight:600,marginBottom:16}}>🗺 {t.viewMap}: {oF.from} → {oF.to}</button>}
@@ -877,13 +879,13 @@ export default function App() {
   // DRIVER FORM
   if(view==="driver") return (
     <div style={{minHeight:"100vh",background:C.bg,color:C.white,fontFamily:"'DM Sans',system-ui,sans-serif"}}>
-      {showLogin && <LoginModal/>}
+      {showLogin && LoginModal()}
       <NavBar/>
       <div style={{maxWidth:540,margin:"0 auto",padding:"28px 20px 80px"}}>
         <BackBtn to="home"/>
         <div style={{fontWeight:900,fontSize:"clamp(24px,6vw,32px)",letterSpacing:-1.5,marginBottom:6,lineHeight:1.1,color:C.white}}>{t.driverTitle[0]}<br/>{t.driverTitle[1]}</div>
         <div style={{fontSize:14,color:C.muted,marginBottom:24,lineHeight:1.6}}>{t.driverSub}</div>
-        <CountryPicker/>
+        {CountryPicker()}
         <Field label={t.pointA} ph="City or ZIP code" val={dF.from} onChange={e=>setDF({...dF,from:e.target.value})}/>
         <Field label={t.pointB} ph="City or ZIP code" val={dF.to} onChange={e=>setDF({...dF,to:e.target.value})}/>
         {dF.from&&dF.to&&<button onClick={()=>openMaps(dF.from,dF.to)} style={{width:"100%",background:"transparent",border:`1px solid #238636`,color:C.green,borderRadius:10,padding:"10px",fontSize:13,cursor:"pointer",fontWeight:600,marginBottom:16}}>🗺 {t.viewMap}: {dF.from} → {dF.to}</button>}
