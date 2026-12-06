@@ -543,6 +543,28 @@ export default function App() {
       if(saved){ setLoggedIn(true); setUserName(saved.name||""); setUserPhoto(saved.photo||""); } } catch(e){}
     getMyId().then(id=>setMyId(id)).catch(()=>{});
   },[]);
+
+  // подхват входа Facebook после редиректа (важно для телефона)
+  useEffect(()=>{
+    let tries = 0;
+    const checkFB = () => {
+      const FB = (window as any).FB;
+      if(!FB){ tries++; if(tries < 20) setTimeout(checkFB, 500); return; }
+      FB.getLoginStatus((response:any)=>{
+        if(response && response.status === 'connected'){
+          FB.api('/me',{fields:'name,picture'},(user:any)=>{
+            if(user && user.name){
+              setUserName(user.name);
+              if(user.picture && user.picture.data && user.picture.data.url) setUserPhoto(user.picture.data.url);
+              setLoggedIn(true); setShowLogin(false);
+              rememberLogin(user.name, user.picture && user.picture.data ? user.picture.data.url : "");
+            }
+          });
+        }
+      });
+    };
+    checkFB();
+  },[]); // eslint-disable-line
   const rememberLogin = (name:string, photo:string) => {
     try { localStorage.setItem(LOGIN_KEY, JSON.stringify({name,photo})); } catch(e){}
     ensureSession().then(id=>setMyId(id)).catch(e=>console.error("[PetAlong] session",e));
