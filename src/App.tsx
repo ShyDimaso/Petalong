@@ -14,7 +14,7 @@ const C = {
 const INP: React.CSSProperties = {
   width: "100%", background: "#f6f8fa", border: "2px solid #d0d7de",
   borderRadius: 10, padding: "13px 15px", color: "#1a1a1a",
-  fontSize: 15, fontWeight: 500, outline: "none",
+  fontSize: 16, fontWeight: 500, outline: "none",
   WebkitAppearance: "none", boxSizing: "border-box",
   colorScheme: "light" as const,
 };
@@ -310,16 +310,25 @@ const fromRow = (r:any): Listing => {
 };
 const sb = SB_ON ? createClient(SB_URL, SB_KEY) : null;
 // Каждому браузеру — свой скрытый ID (анонимная сессия Supabase). По нему база отдаёт сообщения только участникам.
+// Владелец объявлений и чата = настоящий вход (Facebook или телефон), а не браузер.
+// Сервер (/api/fb-session, /api/verify-code) проверяет вход и выдаёт одноразовый токен;
+// для одного и того же Facebook/телефона это всегда один и тот же пользователь Supabase.
 const getMyId = async (): Promise<string|null> => {
   if(!sb) return null;
   const { data } = await sb.auth.getSession();
-  return data.session ? data.session.user.id : null;
+  const u = data.session ? data.session.user : null;
+  return u && !(u as any).is_anonymous ? u.id : null;
 };
 const ensureSession = async (): Promise<string|null> => {
   if(!sb) return null;
-  const existing = await getMyId();
-  if(existing) return existing;
-  const { data, error } = await sb.auth.signInAnonymously();
+  const id = await getMyId();
+  if(!id) throw new Error("LOGIN_REQUIRED");
+  return id;
+};
+const startSession = async (tokenHash:string): Promise<string|null> => {
+  if(!sb) return null;
+  try { await sb.auth.signOut({scope:"local"}); } catch(e){}
+  const { data, error } = await sb.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" });
   if(error) throw error;
   return data.user ? data.user.id : null;
 };
@@ -364,7 +373,7 @@ const openMaps = (a: string, b: string) => window.open(`https://www.google.com/m
 // ─── FORM PARTS (вынесены из App, чтобы поля не теряли фокус) ───────────────
 const Field = ({label,ph,val,onChange,type="text",multiline=false}:{label:string,ph:string,val:string,onChange:(e:any)=>void,type?:string,multiline?:boolean}) => (
   <div style={{marginBottom:16}}>
-    <div style={{fontSize:10,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted,marginBottom:7,fontWeight:600}}>{label}</div>
+    <div style={{fontSize:12,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted,marginBottom:7,fontWeight:600}}>{label}</div>
     {multiline
       ? <textarea placeholder={ph} value={val} onChange={onChange} rows={3} style={{...INP,resize:"none" as const}}/>
       : <input type={type} placeholder={ph} value={val} onChange={onChange} style={INP}
@@ -378,7 +387,7 @@ const Toggle = ({label,sub,checked,onChange}:{label:string,sub?:string,checked:b
   <div onClick={onChange} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 14px",background:C.card,border:`1px solid ${checked?C.green:C.border}`,borderRadius:10,marginBottom:10,cursor:"pointer",transition:"border-color .2s"}}>
     <div>
       <div style={{fontSize:14,color:C.white,fontWeight:500}}>{label}</div>
-      {sub && <div style={{fontSize:12,color:C.muted,marginTop:2}}>{sub}</div>}
+      {sub && <div style={{fontSize:14,color:C.muted,marginTop:2}}>{sub}</div>}
     </div>
     <div style={{width:42,height:22,borderRadius:11,background:checked?C.green:C.border,position:"relative",transition:"background .2s",flexShrink:0}}>
       <div style={{width:16,height:16,borderRadius:"50%",background:C.white,position:"absolute",top:3,left:checked?23:3,transition:"left .2s"}}/>
@@ -389,7 +398,7 @@ const Toggle = ({label,sub,checked,onChange}:{label:string,sub?:string,checked:b
 const Divider = ({label}:{label:string}) => (
   <div style={{display:"flex",alignItems:"center",gap:12,margin:"20px 0"}}>
     <div style={{flex:1,height:1,background:C.border}}/>
-    <span style={{fontSize:10,letterSpacing:"2px",textTransform:"uppercase" as const,color:C.muted2,fontWeight:600,whiteSpace:"nowrap" as const}}>{label}</span>
+    <span style={{fontSize:12,letterSpacing:"2px",textTransform:"uppercase" as const,color:C.muted2,fontWeight:600,whiteSpace:"nowrap" as const}}>{label}</span>
     <div style={{flex:1,height:1,background:C.border}}/>
   </div>
 );
@@ -398,12 +407,12 @@ const Slider = ({label,val,onChange,color="orange"}:{label:string,val:number,onC
   <div style={{background:C.card,border:`2px solid ${C.border}`,borderRadius:12,padding:"16px 16px 10px",marginBottom:16}}>
     <div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}>
       <span style={{fontSize:13,color:"#c9d1d9"}}>{label}</span>
-      <span style={{fontWeight:800,fontSize:24,color:color==="green"?C.green:C.orange}}>{val} <span style={{fontSize:12,fontWeight:500,color:C.muted}}>mi</span></span>
+      <span style={{fontWeight:800,fontSize:24,color:color==="green"?C.green:C.orange}}>{val} <span style={{fontSize:14,fontWeight:500,color:C.muted}}>mi</span></span>
     </div>
     <input type="range" min={0} max={300} step={1} value={val} onChange={onChange} style={{width:"100%",cursor:"pointer",accentColor:color==="green"?C.green:C.orange}}/>
     <div style={{display:"flex",justifyContent:"space-between",marginTop:4}}>
-      <span style={{fontSize:10,color:C.muted2}}>0 mi</span>
-      <span style={{fontSize:10,color:C.muted2}}>300 mi</span>
+      <span style={{fontSize:12,color:C.muted2}}>0 mi</span>
+      <span style={{fontSize:12,color:C.muted2}}>300 mi</span>
     </div>
   </div>
 );
@@ -425,14 +434,16 @@ const Stars = ({rating}:{rating:number}) => (
 // ─── TRUST BADGES ─────────────────────────────────────────────────────────────
 const TrustBadges = ({l,t}:{l:Listing,t:typeof T.en}) => (
   <div style={{display:"flex",gap:6,flexWrap:"wrap" as const,marginTop:4}}>
-    {l.fbConnected && <span style={{fontSize:10,background:"rgba(88,166,255,.15)",color:C.blue,padding:"2px 8px",borderRadius:100,fontWeight:600}}>f {t.fbConnected}</span>}
-    {l.phoneVerified && <span style={{fontSize:10,background:"rgba(63,185,80,.15)",color:C.green,padding:"2px 8px",borderRadius:100,fontWeight:600}}>📱 {t.phoneVerified}</span>}
-    <span style={{fontSize:10,background:"rgba(139,148,158,.1)",color:C.muted,padding:"2px 8px",borderRadius:100}}>{t.memberSince} {l.memberSince}</span>
+    {l.fbConnected && <span style={{fontSize:12,background:"rgba(88,166,255,.15)",color:C.blue,padding:"2px 8px",borderRadius:100,fontWeight:600}}>f {t.fbConnected}</span>}
+    {l.phoneVerified && <span style={{fontSize:12,background:"rgba(63,185,80,.15)",color:C.green,padding:"2px 8px",borderRadius:100,fontWeight:600}}>📱 {t.phoneVerified}</span>}
+    <span style={{fontSize:12,background:"rgba(139,148,158,.1)",color:C.muted,padding:"2px 8px",borderRadius:100}}>{t.memberSince} {l.memberSince}</span>
   </div>
 );
 
 export default function App() {
   const [lang,setLang] = useState<"en"|"ru">("en");
+  // чтобы Chrome не переводил страницу второй раз: язык страницы = выбранный язык
+  useEffect(()=>{ document.documentElement.lang = lang; },[lang]);
   const [view,setView] = useState("home");
   const [filter,setFilter] = useState("all");
   const [filterCountry,setFilterCountry] = useState("all");
@@ -454,12 +465,29 @@ export default function App() {
     if(!FB){ setLoginErr(lang==="ru"?"Facebook не загрузился, обновите страницу":"Facebook not loaded, please refresh"); return; }
     FB.login((response:any)=>{
       if(response.authResponse){
-        FB.api('/me',{fields:'name,picture'},(user:any)=>{
-          if(user && user.name) setUserName(user.name);
-          if(user && user.picture && user.picture.data) setUserPhoto(user.picture.data.url);
-          setLoggedIn(true); setShowLogin(false); setLoginStep("main");
-          rememberLogin(user && user.name ? user.name : "", user && user.picture && user.picture.data ? user.picture.data.url : "");
-        });
+        const token = response.authResponse.accessToken;
+        setLoginLoading(true);
+        (async()=>{
+          try {
+            if(SB_ON){
+              const r = await fetch("/api/fb-session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessToken:token})});
+              const data = await r.json().catch(()=>({}));
+              if(!r.ok || !data.token_hash) throw new Error(data.error || "session");
+              setMyId(await startSession(data.token_hash));
+            }
+            FB.api('/me',{fields:'name,picture'},(user:any)=>{
+              const name = user && user.name ? user.name : "";
+              const photo = user && user.picture && user.picture.data ? user.picture.data.url : "";
+              setUserName(name); setUserPhoto(photo);
+              setLoggedIn(true); setShowLogin(false); setLoginStep("main");
+              rememberLogin(name, photo);
+            });
+          } catch(e){
+            console.error("[PetAlong] fb session",e);
+            setLoginErr(lang==="ru"?"Не удалось войти, попробуйте ещё раз":"Sign-in failed, please try again");
+          }
+          setLoginLoading(false);
+        })();
       } else {
         setLoginErr(lang==="ru"?"Вход через Facebook отменён":"Facebook login cancelled");
       }
@@ -497,7 +525,13 @@ export default function App() {
         body:JSON.stringify({phone:loginPhone,code:loginCode})
       });
       const data = await r.json();
-      if(r.ok && data.success){ setLoggedIn(true); setShowLogin(false); setLoginStep("main"); rememberLogin("", ""); }
+      if(r.ok && data.success){
+        if(SB_ON){
+          if(!data.token_hash) throw new Error("no session");
+          setMyId(await startSession(data.token_hash));
+        }
+        setLoggedIn(true); setShowLogin(false); setLoginStep("main"); rememberLogin("", "");
+      }
       else { setLoginErr(data.error || (lang==="ru"?"Неверный код":"Invalid code")); }
     } catch(e){ setLoginErr(lang==="ru"?"Ошибка сети":"Network error"); }
     setLoginLoading(false);
@@ -539,13 +573,21 @@ export default function App() {
 
   // восстановить вход после перезагрузки страницы
   useEffect(()=>{
-    try { const saved = JSON.parse(localStorage.getItem(LOGIN_KEY)||"null");
-      if(saved){ setLoggedIn(true); setUserName(saved.name||""); setUserPhoto(saved.photo||""); } } catch(e){}
-    getMyId().then(id=>setMyId(id)).catch(()=>{});
+    let saved:any = null;
+    try { saved = JSON.parse(localStorage.getItem(LOGIN_KEY)||"null"); } catch(e){}
+    if(!SB_ON){
+      if(saved){ setLoggedIn(true); setUserName(saved.name||""); setUserPhoto(saved.photo||""); }
+      return;
+    }
+    // вошёл = есть настоящая сессия Supabase; старый вход «по браузеру» не считается
+    getMyId().then(id=>{
+      setMyId(id);
+      if(id){ setLoggedIn(true); if(saved){ setUserName(saved.name||""); setUserPhoto(saved.photo||""); } }
+      else { try{localStorage.removeItem(LOGIN_KEY);}catch(e){} }
+    }).catch(()=>{});
   },[]);
   const rememberLogin = (name:string, photo:string) => {
     try { localStorage.setItem(LOGIN_KEY, JSON.stringify({name,photo})); } catch(e){}
-    ensureSession().then(id=>setMyId(id)).catch(e=>console.error("[PetAlong] session",e));
   };
   const loadMsgs = async () => {
     if(!SB_ON || !myId) return;
@@ -644,16 +686,16 @@ export default function App() {
         Pet<span style={{color:C.orange}}>Along</span>
       </div>
       <div style={{display:"flex",gap:8,alignItems:"center"}}>
-        {showPost && <button onClick={()=>nav("owner")} style={{background:C.orange,border:"none",borderRadius:100,padding:"7px 16px",color:C.bg,fontWeight:700,fontSize:12,cursor:"pointer"}}>{t.addPost}</button>}
+        {showPost && <button onClick={()=>nav("owner")} style={{background:C.orange,border:"none",borderRadius:100,padding:"9px 16px",minHeight:40,color:C.bg,fontWeight:700,fontSize:14,cursor:"pointer"}}>{t.addPost}</button>}
         {loggedIn
           ? <div style={{display:"flex",gap:8,alignItems:"center"}}>
-              {unreadCount>0 && <div onClick={()=>nav("profile-me")} style={{background:C.red,color:C.white,borderRadius:100,padding:"2px 8px",fontSize:11,fontWeight:700,cursor:"pointer"}}>💬 {unreadCount}</div>}
-              <div onClick={()=>nav("profile-me")} style={{width:32,height:32,borderRadius:"50%",background:userPhoto?`url(${userPhoto}) center/cover`:`linear-gradient(135deg,${C.orange},${C.red})`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:14,fontWeight:700,color:C.bg}}>{userPhoto?"":(userName?userName[0]:"V")}</div>
+              {unreadCount>0 && <div onClick={()=>nav("profile-me")} style={{background:C.red,color:C.white,borderRadius:100,padding:"2px 8px",fontSize:13,fontWeight:700,cursor:"pointer"}}>💬 {unreadCount}</div>}
+              <div onClick={()=>nav("profile-me")} style={{width:40,height:40,borderRadius:"50%",background:userPhoto?`url(${userPhoto}) center/cover`:`linear-gradient(135deg,${C.orange},${C.red})`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:14,fontWeight:700,color:C.bg}}>{userPhoto?"":(userName?userName[0]:"V")}</div>
             </div>
-          : <button onClick={()=>setShowLogin(true)} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:100,padding:"6px 14px",color:C.muted,fontSize:12,cursor:"pointer",fontWeight:500}}>{t.signIn}</button>
+          : <button onClick={()=>setShowLogin(true)} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:100,padding:"9px 16px",minHeight:40,color:C.muted,fontSize:14,cursor:"pointer",fontWeight:500}}>{t.signIn}</button>
         }
-        <button onClick={()=>setLang("en")} style={{background:lang==="en"?C.card:"transparent",border:`1px solid ${lang==="en"?C.orange:C.border}`,color:lang==="en"?C.orange:C.muted,padding:"5px 10px",borderRadius:100,fontSize:11,cursor:"pointer",fontWeight:600}}>EN</button>
-        <button onClick={()=>setLang("ru")} style={{background:lang==="ru"?C.card:"transparent",border:`1px solid ${lang==="ru"?C.orange:C.border}`,color:lang==="ru"?C.orange:C.muted,padding:"5px 10px",borderRadius:100,fontSize:11,cursor:"pointer",fontWeight:600}}>RU</button>
+        <button onClick={()=>setLang("en")} style={{background:lang==="en"?C.card:"transparent",border:`1px solid ${lang==="en"?C.orange:C.border}`,color:lang==="en"?C.orange:C.muted,padding:"9px 12px",minHeight:40,minWidth:44,borderRadius:100,fontSize:13,cursor:"pointer",fontWeight:600}}>EN</button>
+        <button onClick={()=>setLang("ru")} style={{background:lang==="ru"?C.card:"transparent",border:`1px solid ${lang==="ru"?C.orange:C.border}`,color:lang==="ru"?C.orange:C.muted,padding:"9px 12px",minHeight:40,minWidth:44,borderRadius:100,fontSize:13,cursor:"pointer",fontWeight:600}}>RU</button>
       </div>
     </nav>
   );
@@ -667,13 +709,13 @@ export default function App() {
             <div style={{fontSize:13,color:C.muted,lineHeight:1.7}}>{t.footer.tagline}</div>
           </div>
           <div>
-            <div style={{fontSize:11,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted2,marginBottom:12,fontWeight:600}}>{t.footer.platform}</div>
+            <div style={{fontSize:13,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted2,marginBottom:12,fontWeight:600}}>{t.footer.platform}</div>
             {[["about","About"],["how","How it works"],["feed","Browse listings"],["owner","Post a listing"]].map(([v,l])=>(
               <div key={v} onClick={()=>nav(v)} style={{fontSize:14,color:C.muted,marginBottom:8,cursor:"pointer"}}>{lang==="en"?l:Object.values(t.footer.links)[["about","how","browse","post"].indexOf(v)]||l}</div>
             ))}
           </div>
           <div>
-            <div style={{fontSize:11,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted2,marginBottom:12,fontWeight:600}}>{t.footer.legal}</div>
+            <div style={{fontSize:13,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted2,marginBottom:12,fontWeight:600}}>{t.footer.legal}</div>
             {[["terms",t.footer.links.terms],["privacy",t.footer.links.privacy]].map(([v,l])=>(
               <div key={v} onClick={()=>nav(v)} style={{fontSize:14,color:C.muted,marginBottom:8,cursor:"pointer"}}>{l}</div>
             ))}
@@ -681,8 +723,8 @@ export default function App() {
           </div>
         </div>
         <div style={{borderTop:`1px solid ${C.border2}`,paddingTop:20}}>
-          <div style={{fontSize:11,color:C.muted2,lineHeight:1.7,marginBottom:12}}>{t.footer.disclaimer}</div>
-          <div style={{fontSize:11,color:C.muted2}}>{t.footer.copyright}</div>
+          <div style={{fontSize:13,color:C.muted2,lineHeight:1.7,marginBottom:12}}>{t.footer.disclaimer}</div>
+          <div style={{fontSize:13,color:C.muted2}}>{t.footer.copyright}</div>
         </div>
       </div>
     </footer>
@@ -690,10 +732,10 @@ export default function App() {
 
   const CountryPicker = () => (
     <div style={{marginBottom:16,position:"relative"}}>
-      <div style={{fontSize:10,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted,marginBottom:7,fontWeight:600}}>🌍 {t.country}</div>
+      <div style={{fontSize:12,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted,marginBottom:7,fontWeight:600}}>🌍 {t.country}</div>
       <div onClick={()=>setShowCountries(!showCountries)} style={{...INP,display:"flex",alignItems:"center",justifyContent:"space-between",cursor:"pointer"}}>
         <span style={{color:"#1a1a1a",fontWeight:500}}>{selectedCountry}</span>
-        <span style={{color:"#888",fontSize:12}}>▾</span>
+        <span style={{color:"#888",fontSize:14}}>▾</span>
       </div>
       {showCountries && (
         <div style={{position:"absolute",top:"100%",left:0,right:0,background:C.white,border:`2px solid ${C.orange}`,borderRadius:10,zIndex:50,maxHeight:220,overflowY:"auto" as const,boxShadow:"0 8px 30px rgba(0,0,0,.3)"}}>
@@ -724,17 +766,17 @@ export default function App() {
           <button onClick={handleFacebookLogin} style={{width:"100%",background:"#1877f2",border:"none",borderRadius:12,padding:"15px 20px",color:C.white,fontSize:15,fontWeight:700,cursor:"pointer",marginBottom:16,display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
             <span style={{fontSize:20,fontWeight:900}}>f</span> {t.fbBtn}
           </button>
-          <div style={{fontSize:11,color:C.muted2,textAlign:"center" as const,lineHeight:1.6,marginBottom:20}}>{t.loginNote}</div>
+          <div style={{fontSize:13,color:C.muted2,textAlign:"center" as const,lineHeight:1.6,marginBottom:20}}>{t.loginNote}</div>
           <Divider label={t.phoneTitle}/>
           <Field label={t.phone} ph={t.phonePh} val={loginPhone} onChange={e=>setLoginPhone(e.target.value)} type="tel"/>
-          {loginErr && <div style={{fontSize:12,color:C.red,marginBottom:10,marginTop:-6}}>{loginErr}</div>}
+          {loginErr && <div style={{fontSize:14,color:C.red,marginBottom:10,marginTop:-6}}>{loginErr}</div>}
           <SubmitBtn label={loginLoading?"...":t.sendCode} onClick={handleSendCode}/>
         </>}
         {loginStep==="code" && <>
           <div style={{fontWeight:800,fontSize:20,marginBottom:6,color:C.white}}>{t.phoneTitle}</div>
           <div style={{fontSize:13,color:C.green,marginBottom:16,padding:"10px 14px",background:"rgba(63,185,80,.1)",borderRadius:10,border:`1px solid rgba(63,185,80,.3)`}}>✓ {t.codeSent}</div>
           <Field label="" ph={t.codePh} val={loginCode} onChange={e=>setLoginCode(e.target.value)} type="number"/>
-          {loginErr && <div style={{fontSize:12,color:C.red,marginBottom:10}}>{loginErr}</div>}
+          {loginErr && <div style={{fontSize:14,color:C.red,marginBottom:10}}>{loginErr}</div>}
           <SubmitBtn label={loginLoading?"...":t.verify} onClick={handleVerifyCode}/>
           <button onClick={()=>{setLoginStep("main");setLoginErr("");}} style={{background:"none",border:"none",color:C.muted,fontSize:13,cursor:"pointer",marginTop:12,width:"100%",textAlign:"center" as const}}>{t.back}</button>
         </>}
@@ -778,27 +820,27 @@ export default function App() {
             <span style={{fontWeight:800,fontSize:17,color:C.white}}>{l.from.split(",")[0]}</span>
             <span style={{color:C.muted2,fontSize:14}}>→</span>
             <span style={{fontWeight:800,fontSize:17,color:C.white}}>{l.to.split(",")[0]}</span>
-            <span style={{fontSize:11,background:"rgba(139,148,158,.12)",color:C.muted,padding:"2px 8px",borderRadius:100}}>🌍 {l.country}</span>
+            <span style={{fontSize:13,background:"rgba(139,148,158,.12)",color:C.muted,padding:"2px 8px",borderRadius:100}}>🌍 {l.country}</span>
           </div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap" as const,alignItems:"center",marginBottom:8}}>
-            <span style={{fontSize:10,letterSpacing:"1.5px",textTransform:"uppercase" as const,padding:"3px 9px",borderRadius:100,fontWeight:600,background:l.type==="owner"?"rgba(240,160,48,.18)":"rgba(63,185,80,.18)",color:l.type==="owner"?C.orange:C.green}}>{l.type==="owner"?t.needsT:t.driver}</span>
-            <span style={{fontSize:12,color:C.muted}}>{l.dateFrom}{l.dateTo?` – ${l.dateTo}`:""}</span>
-            <span style={{fontSize:12,color:C.muted}}>{l.type==="owner"?`${l.animal} (${l.petType}), ${l.weight} lbs`:`≤ ${l.weight} lbs`}</span>
+            <span style={{fontSize:12,letterSpacing:"1.5px",textTransform:"uppercase" as const,padding:"3px 9px",borderRadius:100,fontWeight:600,background:l.type==="owner"?"rgba(240,160,48,.18)":"rgba(63,185,80,.18)",color:l.type==="owner"?C.orange:C.green}}>{l.type==="owner"?t.needsT:t.driver}</span>
+            <span style={{fontSize:14,color:C.muted}}>{l.dateFrom}{l.dateTo?` – ${l.dateTo}`:""}</span>
+            <span style={{fontSize:14,color:C.muted}}>{l.type==="owner"?`${l.animal} (${l.petType}), ${l.weight} lbs`:`≤ ${l.weight} lbs`}</span>
           </div>
           {l.type==="driver" && (l as any).radiusFrom!=null && (
-            <div style={{fontSize:12,color:C.green,marginBottom:8,fontWeight:500}}>📍 ±{(l as any).radiusFrom} mi pickup · 🏁 ±{(l as any).radiusTo} mi delivery</div>
+            <div style={{fontSize:14,color:C.green,marginBottom:8,fontWeight:500}}>📍 ±{(l as any).radiusFrom} mi pickup · 🏁 ±{(l as any).radiusTo} mi delivery</div>
           )}
           <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8,cursor:"pointer"}} onClick={()=>{setProfileUser(l);nav("profile-user");}}>
-            <div style={{width:22,height:22,borderRadius:"50%",background:`linear-gradient(135deg,${C.blue},${C.purple})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:700,color:C.white,flexShrink:0}}>{l.user[0]}</div>
+            <div style={{width:22,height:22,borderRadius:"50%",background:`linear-gradient(135deg,${C.blue},${C.purple})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:700,color:C.white,flexShrink:0}}>{l.user[0]}</div>
             <span style={{fontSize:13,color:C.muted,fontWeight:500}}>{l.user}</span>
-            {l.reviews>0 ? <><Stars rating={l.rating}/><span style={{fontSize:11,color:C.muted2}}>({l.reviews})</span></> : <span style={{fontSize:11,color:C.green}}>New</span>}
+            {l.reviews>0 ? <><Stars rating={l.rating}/><span style={{fontSize:13,color:C.muted2}}>({l.reviews})</span></> : <span style={{fontSize:13,color:C.green}}>New</span>}
           </div>
           <TrustBadges l={l} t={t}/>
-          {l.notes && <div style={{fontSize:12,color:C.muted,marginTop:8,fontStyle:"italic" as const}}>"{l.notes}"</div>}
+          {l.notes && <div style={{fontSize:14,color:C.muted,marginTop:8,fontStyle:"italic" as const}}>"{l.notes}"</div>}
           <div style={{display:"flex",gap:6,flexWrap:"wrap" as const,marginTop:12}}>
-            <button onClick={()=>openMaps(l.from,l.to)} style={{background:"transparent",border:`1px solid #238636`,color:C.green,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer",fontWeight:600}}>{t.viewMap}</button>
-            {SB_ON && l.openChat && l.ownerId && l.ownerId!==myId && <button onClick={()=>openChat(l,{id:String(l.ownerId),name:l.user})} style={{background:C.orange,border:"none",color:C.bg,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer",fontWeight:700}}>{t.chatBtn}</button>}
-            <button onClick={()=>{setShowReport(l);setReportReason("");}} style={{background:"transparent",border:`1px solid ${C.border}`,color:C.muted2,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer"}}>{t.reportBtn}</button>
+            <button onClick={()=>openMaps(l.from,l.to)} style={{background:"transparent",border:`1px solid #238636`,color:C.green,padding:"7px 12px",borderRadius:10,fontSize:14,cursor:"pointer",fontWeight:600}}>{t.viewMap}</button>
+            {SB_ON && l.openChat && l.ownerId && l.ownerId!==myId && <button onClick={()=>openChat(l,{id:String(l.ownerId),name:l.user})} style={{background:C.orange,border:"none",color:C.bg,padding:"7px 12px",borderRadius:10,fontSize:14,cursor:"pointer",fontWeight:700}}>{t.chatBtn}</button>}
+            <button onClick={()=>{setShowReport(l);setReportReason("");}} style={{background:"transparent",border:`1px solid ${C.border}`,color:C.muted2,padding:"7px 12px",borderRadius:10,fontSize:14,cursor:"pointer"}}>{t.reportBtn}</button>
           </div>
         </div>
       </div>
@@ -817,7 +859,7 @@ export default function App() {
       <div style={{minHeight:"92vh",display:"flex",flexDirection:"column" as const,alignItems:"center",justifyContent:"center",padding:"60px 20px 40px",textAlign:"center" as const,position:"relative",overflow:"hidden"}}>
         <div style={{position:"absolute",width:600,height:600,background:`radial-gradient(circle,rgba(240,160,48,.12) 0%,transparent 70%)`,top:-100,left:-80,pointerEvents:"none"}}/>
         <div style={{position:"absolute",width:400,height:400,background:`radial-gradient(circle,rgba(63,185,80,.07) 0%,transparent 70%)`,bottom:-60,right:-60,pointerEvents:"none"}}/>
-        <div style={{fontSize:11,letterSpacing:"3px",textTransform:"uppercase" as const,color:C.green,marginBottom:16,fontWeight:600,background:"rgba(63,185,80,.1)",padding:"6px 16px",borderRadius:100,border:`1px solid rgba(63,185,80,.2)`}}>🐾 Free Community Platform</div>
+        <div style={{fontSize:13,letterSpacing:"3px",textTransform:"uppercase" as const,color:C.green,marginBottom:16,fontWeight:600,background:"rgba(63,185,80,.1)",padding:"6px 16px",borderRadius:100,border:`1px solid rgba(63,185,80,.2)`}}>🐾 Free Community Platform</div>
         <div style={{fontWeight:900,fontSize:"clamp(38px,9vw,72px)",letterSpacing:-2,lineHeight:1,marginBottom:16,color:C.white}}>
           Pet<span style={{color:C.orange}}>Along</span>
         </div>
@@ -827,7 +869,7 @@ export default function App() {
           {t.stats.map((s,i)=>(
             <div key={i} style={{textAlign:"center" as const}}>
               <div style={{fontWeight:900,fontSize:22,color:C.orange}}>{s.n}</div>
-              <div style={{fontSize:11,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const}}>{s.l}</div>
+              <div style={{fontSize:13,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const}}>{s.l}</div>
             </div>
           ))}
         </div>
@@ -900,7 +942,7 @@ export default function App() {
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:14,padding:"16px 16px 12px",marginBottom:20}}>
           <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap" as const}}>
             {[["all",t.filterAll],["owner",t.needTransport],["driver",t.drivers]].map(([f,label])=>(
-              <button key={f} onClick={()=>setFilter(f)} style={{padding:"7px 14px",borderRadius:100,fontSize:12,border:`1px solid ${filter===f?C.orange:C.border}`,background:filter===f?C.orange:"transparent",color:filter===f?C.bg:C.muted,cursor:"pointer",fontWeight:filter===f?600:400}}>{label}</button>
+              <button key={f} onClick={()=>setFilter(f)} style={{padding:"7px 14px",borderRadius:100,fontSize:14,border:`1px solid ${filter===f?C.orange:C.border}`,background:filter===f?C.orange:"transparent",color:filter===f?C.bg:C.muted,cursor:"pointer",fontWeight:filter===f?600:400}}>{label}</button>
             ))}
           </div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap" as const}}>
@@ -934,7 +976,7 @@ export default function App() {
         <div style={{fontSize:14,color:C.muted,marginBottom:24,lineHeight:1.6}}>{t.ownerSub}</div>
         {/* Pet Photo */}
         <div style={{marginBottom:20}}>
-          <div style={{fontSize:10,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted,marginBottom:7,fontWeight:600}}>{t.petPhoto}</div>
+          <div style={{fontSize:12,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted,marginBottom:7,fontWeight:600}}>{t.petPhoto}</div>
           <div onClick={()=>photoRef.current?.click()} style={{border:`2px dashed ${petPhoto?C.green:C.border}`,borderRadius:12,padding:24,textAlign:"center" as const,cursor:"pointer",background:C.card,transition:"border-color .2s"}}>
             {petPhoto ? <img src={petPhoto} alt="pet" style={{width:"100%",maxHeight:200,objectFit:"cover" as const,borderRadius:8}}/> : <div><div style={{fontSize:32,marginBottom:8}}>🐾</div><div style={{fontSize:14,color:C.muted}}>{t.addPhoto}</div></div>}
           </div>
@@ -949,7 +991,7 @@ export default function App() {
           <Field label={t.weight} ph="45" type="number" val={oF.weight} onChange={e=>setOF({...oF,weight:e.target.value})}/>
         </div>
         <div style={{marginBottom:16}}>
-          <div style={{fontSize:10,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted,marginBottom:8,fontWeight:600}}>{t.petType}</div>
+          <div style={{fontSize:12,letterSpacing:"1.5px",textTransform:"uppercase" as const,color:C.muted,marginBottom:8,fontWeight:600}}>{t.petType}</div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap" as const}}>
             {PET_TYPES.map(p=>(
               <button key={p.en} onClick={()=>setOF({...oF,petType:p.en})} style={{padding:"8px 14px",borderRadius:100,border:`1px solid ${oF.petType===p.en?C.orange:C.border}`,background:oF.petType===p.en?"rgba(240,160,48,.15)":"transparent",color:oF.petType===p.en?C.orange:C.muted,fontSize:13,cursor:"pointer"}}>
@@ -1031,11 +1073,11 @@ export default function App() {
         <div style={{width:36,height:36,borderRadius:"50%",background:`linear-gradient(135deg,${C.orange},${C.red})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:700,color:C.bg}}>{(chatOther.name||"?")[0]}</div>
         <div style={{flex:1,minWidth:0}}>
           <div style={{fontWeight:700,fontSize:15,color:C.white}}>{chatOther.name||(lang==="ru"?"Пользователь PetAlong":"PetAlong user")}</div>
-          <div style={{fontSize:11,color:C.muted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const}}>{chatWith.avatar} {chatWith.from} → {chatWith.to}</div>
+          <div style={{fontSize:13,color:C.muted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const}}>{chatWith.avatar} {chatWith.from} → {chatWith.to}</div>
         </div>
       </div>
       <div style={{flex:1,padding:"20px 16px",overflowY:"auto" as const,display:"flex",flexDirection:"column" as const,gap:10,maxWidth:720,width:"100%",margin:"0 auto",boxSizing:"border-box" as const}}>
-        <div style={{textAlign:"center" as const,fontSize:11,color:C.muted,padding:"6px 16px",background:C.card,borderRadius:100,alignSelf:"center",border:`1px solid ${C.border2}`}}>
+        <div style={{textAlign:"center" as const,fontSize:13,color:C.muted,padding:"6px 16px",background:C.card,borderRadius:100,alignSelf:"center",border:`1px solid ${C.border2}`}}>
           {lang==="ru"?"🔒 PetAlong только соединяет людей. Все договорённости — под вашу ответственность.":"🔒 PetAlong connects people. All arrangements are your own responsibility."}
         </div>
         {threadMsgs.length===0 && <div style={{textAlign:"center" as const,fontSize:13,color:C.muted,marginTop:20}}>{lang==="ru"?"Напишите первое сообщение":"Send the first message"}</div>}
@@ -1043,7 +1085,7 @@ export default function App() {
           <div key={m.id} style={{display:"flex",justifyContent:mine?"flex-end":"flex-start"}}>
             <div style={{maxWidth:"78%",background:mine?C.orange:C.card,color:mine?"#0d1117":"#c9d1d9",borderRadius:mine?"18px 18px 4px 18px":"18px 18px 18px 4px",padding:"10px 14px",fontSize:14,lineHeight:1.5,whiteSpace:"pre-wrap" as const,wordBreak:"break-word" as const}}>
               {m.body}
-              <div style={{fontSize:10,opacity:.6,marginTop:4,textAlign:"right" as const}}>{new Date(m.created_at).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div>
+              <div style={{fontSize:12,opacity:.6,marginTop:4,textAlign:"right" as const}}>{new Date(m.created_at).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div>
             </div>
           </div>); })}
         {chatErr && <div style={{color:C.red,fontSize:13,textAlign:"center" as const}}>{chatErr}</div>}
@@ -1066,17 +1108,17 @@ export default function App() {
             <div style={{width:64,height:64,borderRadius:"50%",background:`linear-gradient(135deg,${C.blue},${C.purple})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,fontWeight:900,color:C.white,flexShrink:0}}>{profileUser.user[0]}</div>
             <div>
               <div style={{fontWeight:800,fontSize:20,color:C.white,marginBottom:4}}>{profileUser.user}</div>
-              {profileUser.reviews>0 ? <><Stars rating={profileUser.rating}/><span style={{fontSize:12,color:C.muted,marginLeft:8}}>({profileUser.reviews} reviews)</span></> : <span style={{fontSize:12,color:C.muted}}>{t.noRatings}</span>}
+              {profileUser.reviews>0 ? <><Stars rating={profileUser.rating}/><span style={{fontSize:14,color:C.muted,marginLeft:8}}>({profileUser.reviews} reviews)</span></> : <span style={{fontSize:14,color:C.muted}}>{t.noRatings}</span>}
             </div>
           </div>
           <TrustBadges l={profileUser} t={t}/>
         </div>
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:20,marginBottom:16}}>
-          <div style={{fontWeight:700,fontSize:15,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const,fontSize:11}}>Active listing</div>
+          <div style={{fontWeight:700,fontSize:15,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const,fontSize:13}}>Active listing</div>
           <ListingCard l={profileUser}/>
         </div>
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:20}}>
-          <div style={{fontWeight:700,fontSize:11,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const}}>{t.ratings}</div>
+          <div style={{fontWeight:700,fontSize:13,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const}}>{t.ratings}</div>
           <div style={{color:C.muted,fontSize:13}}>{t.noRatings}</div>
         </div>
       </div>
@@ -1098,12 +1140,12 @@ export default function App() {
             </div>
           </div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap" as const}}>
-            {userName && <span style={{fontSize:11,background:"rgba(88,166,255,.15)",color:C.blue,padding:"3px 10px",borderRadius:100,fontWeight:600}}>f {t.fbConnected}</span>}
-            {!userName && <span style={{fontSize:11,background:"rgba(63,185,80,.15)",color:C.green,padding:"3px 10px",borderRadius:100,fontWeight:600}}>📱 {t.phoneVerified}</span>}
+            {userName && <span style={{fontSize:13,background:"rgba(88,166,255,.15)",color:C.blue,padding:"3px 10px",borderRadius:100,fontWeight:600}}>f {t.fbConnected}</span>}
+            {!userName && <span style={{fontSize:13,background:"rgba(63,185,80,.15)",color:C.green,padding:"3px 10px",borderRadius:100,fontWeight:600}}>📱 {t.phoneVerified}</span>}
           </div>
         </div>
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:20,marginBottom:16}}>
-          <div style={{fontWeight:700,fontSize:11,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const}}>{lang==="ru"?"Сообщения":"Messages"}</div>
+          <div style={{fontWeight:700,fontSize:13,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const}}>{lang==="ru"?"Сообщения":"Messages"}</div>
           {conversations.length===0 && <div style={{color:C.muted,fontSize:13,textAlign:"center" as const,padding:"12px 0"}}>{lang==="ru"?"Пока нет сообщений":"No messages yet"}</div>}
           {conversations.map(c=>{ const l = listings.find(x=>String(x.id)===c.listingId); if(!l) return null;
             const name = c.otherName || (l.ownerId===c.otherId ? l.user : (lang==="ru"?"Пользователь PetAlong":"PetAlong user"));
@@ -1111,27 +1153,27 @@ export default function App() {
             <div key={c.key} onClick={()=>openChat(l,{id:c.otherId,name})} style={{display:"flex",gap:12,alignItems:"center",padding:"12px 4px",borderBottom:`1px solid ${C.border2}`,cursor:"pointer"}}>
               <div style={{fontSize:22}}>{l.avatar}</div>
               <div style={{flex:1,minWidth:0}}>
-                <div style={{fontSize:14,fontWeight:600,color:C.white}}>{name} <span style={{fontWeight:400,color:C.muted,fontSize:12}}>· {l.from.split(",")[0]} → {l.to.split(",")[0]}</span></div>
+                <div style={{fontSize:14,fontWeight:600,color:C.white}}>{name} <span style={{fontWeight:400,color:C.muted,fontSize:14}}>· {l.from.split(",")[0]} → {l.to.split(",")[0]}</span></div>
                 <div style={{fontSize:13,color:C.muted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const}}>{c.last.sender_id===myId?(lang==="ru"?"Вы: ":"You: "):""}{c.last.body}</div>
               </div>
-              {c.unread>0 && <div style={{background:C.red,color:C.white,borderRadius:100,padding:"2px 8px",fontSize:11,fontWeight:700}}>{c.unread}</div>}
+              {c.unread>0 && <div style={{background:C.red,color:C.white,borderRadius:100,padding:"2px 8px",fontSize:13,fontWeight:700}}>{c.unread}</div>}
             </div>); })}
         </div>
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:20,marginBottom:16}}>
-          <div style={{fontWeight:700,fontSize:11,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const}}>{t.myListings}</div>
+          <div style={{fontWeight:700,fontSize:13,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const}}>{t.myListings}</div>
           {(()=>{ const mine=listings.filter(x=>myId && x.ownerId===myId);
             return mine.length ? mine.map(x=><div key={String(x.id)}>
               <ListingCard l={x}/>
               <div style={{textAlign:"right" as const,marginTop:-4,marginBottom:12}}>
                 {confirmDel===String(x.id)
-                  ? <><span style={{fontSize:12,color:C.muted,marginRight:8}}>{lang==="ru"?"Удалить навсегда?":"Delete for good?"}</span>
-                      <button onClick={async()=>{try{await sbDeleteListing(String(x.id));setConfirmDel(null);await loadListings();}catch(e){console.error(e);}}} style={{background:C.red,border:"none",color:C.white,borderRadius:8,padding:"5px 10px",fontSize:12,cursor:"pointer",marginRight:6}}>{lang==="ru"?"Да, удалить":"Yes, delete"}</button>
-                      <button onClick={()=>setConfirmDel(null)} style={{background:"transparent",border:`1px solid ${C.border}`,color:C.muted,borderRadius:8,padding:"5px 10px",fontSize:12,cursor:"pointer"}}>{lang==="ru"?"Отмена":"Cancel"}</button></>
-                  : <button onClick={()=>setConfirmDel(String(x.id))} style={{background:"transparent",border:`1px solid ${C.border}`,color:C.muted2,borderRadius:8,padding:"5px 10px",fontSize:12,cursor:"pointer"}}>{lang==="ru"?"Удалить объявление":"Delete listing"}</button>}
+                  ? <><span style={{fontSize:14,color:C.muted,marginRight:8}}>{lang==="ru"?"Удалить навсегда?":"Delete for good?"}</span>
+                      <button onClick={async()=>{try{await sbDeleteListing(String(x.id));setConfirmDel(null);await loadListings();}catch(e){console.error(e);}}} style={{background:C.red,border:"none",color:C.white,borderRadius:8,padding:"5px 10px",fontSize:14,cursor:"pointer",marginRight:6}}>{lang==="ru"?"Да, удалить":"Yes, delete"}</button>
+                      <button onClick={()=>setConfirmDel(null)} style={{background:"transparent",border:`1px solid ${C.border}`,color:C.muted,borderRadius:8,padding:"5px 10px",fontSize:14,cursor:"pointer"}}>{lang==="ru"?"Отмена":"Cancel"}</button></>
+                  : <button onClick={()=>setConfirmDel(String(x.id))} style={{background:"transparent",border:`1px solid ${C.border}`,color:C.muted2,borderRadius:8,padding:"5px 10px",fontSize:14,cursor:"pointer"}}>{lang==="ru"?"Удалить объявление":"Delete listing"}</button>}
               </div></div>) : <div style={{color:C.muted,fontSize:13,textAlign:"center" as const,padding:"20px 0"}}>{t.noListings}</div>; })()}
           <SubmitBtn label={t.addPost} onClick={()=>nav("owner")}/>
         </div>
-        <button onClick={()=>{setLoggedIn(false);setUserName("");setUserPhoto("");try{localStorage.removeItem(LOGIN_KEY);}catch(e){}nav("home");}} style={{width:"100%",background:"transparent",border:`1px solid ${C.red}`,borderRadius:12,padding:14,color:C.red,fontWeight:600,cursor:"pointer",fontSize:14}}>{t.signOut}</button>
+        <button onClick={()=>{setLoggedIn(false);setUserName("");setUserPhoto("");setMyId(null);setAllMsgs([]);try{localStorage.removeItem(LOGIN_KEY);}catch(e){}if(sb){sb.auth.signOut({scope:"local"}).catch(()=>{});}nav("home");}} style={{width:"100%",background:"transparent",border:`1px solid ${C.red}`,borderRadius:12,padding:14,color:C.red,fontWeight:600,cursor:"pointer",fontSize:14}}>{t.signOut}</button>
       </div>
       <Footer/>
     </div>
@@ -1153,7 +1195,7 @@ export default function App() {
           {t.stats.map((s,i)=>(
             <div key={i} style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,padding:20,textAlign:"center" as const}}>
               <div style={{fontWeight:900,fontSize:24,color:C.orange}}>{s.n}</div>
-              <div style={{fontSize:12,color:C.muted}}>{s.l}</div>
+              <div style={{fontSize:14,color:C.muted}}>{s.l}</div>
             </div>
           ))}
         </div>
