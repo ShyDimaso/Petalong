@@ -61,22 +61,22 @@ async function userFromRequest(req, admin) {
 async function checkMobileLine(phone, fetchImpl) {
   const f = fetchImpl || fetch;
   const sid = process.env.TWILIO_ACCOUNT_SID, token = process.env.TWILIO_AUTH_TOKEN;
-  if (!sid || !token) return { ok: false, reason: 'lookup_failed' };
+  if (!sid || !token) return { ok: false, reason: 'lookup_failed', detail: 'no_credentials' };
   try {
     const r = await f('https://lookups.twilio.com/v2/PhoneNumbers/' + encodeURIComponent(phone) + '?Fields=line_type_intelligence', {
       headers: { Authorization: 'Basic ' + Buffer.from(sid + ':' + token).toString('base64') },
     });
     const j = await r.json();
-    if (!r.ok) { console.error('[lookup] http', r.status, j && j.code); return { ok: false, reason: 'lookup_failed' }; }
+    if (!r.ok) { console.error('[lookup] http', r.status, j && j.code); return { ok: false, reason: 'lookup_failed', detail: 'http ' + r.status + ' twilio ' + (j && j.code) }; }
     if (j.valid === false) return { ok: false, reason: 'not_mobile', type: 'invalid' };
     if (j.country_code && j.country_code !== 'US') return { ok: false, reason: 'not_us', type: j.country_code };
     const lti = j.line_type_intelligence || {};
-    if (lti.error_code) { console.error('[lookup] lti error', lti.error_code); return { ok: false, reason: lti.error_code === 60601 ? 'not_us' : 'lookup_failed' }; }
+    if (lti.error_code) { console.error('[lookup] lti error', lti.error_code); return { ok: false, reason: lti.error_code === 60601 ? 'not_us' : 'lookup_failed', detail: 'lti ' + lti.error_code }; }
     if (lti.type !== 'mobile') return { ok: false, reason: 'not_mobile', type: lti.type || 'unknown' };
     return { ok: true, type: 'mobile', carrier: lti.carrier_name || null };
   } catch (e) {
     console.error('[lookup]', e && e.message);
-    return { ok: false, reason: 'lookup_failed' };
+    return { ok: false, reason: 'lookup_failed', detail: 'exception' };
   }
 }
 

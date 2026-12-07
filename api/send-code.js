@@ -10,7 +10,7 @@ module.exports = async (req, res) => {
   const line = await checkMobileLine(phone);
   if (!line.ok) {
     console.warn('[send-code] rejected', line.reason, line.type || '');
-    return res.status(line.reason === 'lookup_failed' ? 503 : 400).json({ error: PHONE_ERRORS[line.reason], code: line.reason });
+    return res.status(line.reason === 'lookup_failed' ? 503 : 400).json({ error: PHONE_ERRORS[line.reason], code: line.reason, detail: line.detail || undefined });
   }
 
   try {
