@@ -1,10 +1,17 @@
 const twilio = require('twilio');
-const { cors, normalizePhone } = require('./_lib');
+const { cors, normalizePhone, checkMobileLine, PHONE_ERRORS } = require('./_lib');
 
 module.exports = async (req, res) => {
   if (!cors(req, res)) return;
   const phone = normalizePhone(req.body && req.body.phone);
-  if (!phone) return res.status(400).json({ error: 'Enter a US or Canada number, e.g. +1 402 555 0100' });
+  if (!phone) return res.status(400).json({ error: 'Enter a 10-digit US mobile number, e.g. 402 555 0100', code: 'bad_format' });
+
+  // Real SIM-card mobile numbers only. Checked BEFORE sending, so we never pay for SMS to fake numbers.
+  const line = await checkMobileLine(phone);
+  if (!line.ok) {
+    console.warn('[send-code] rejected', line.reason, line.type || '');
+    return res.status(line.reason === 'lookup_failed' ? 503 : 400).json({ error: PHONE_ERRORS[line.reason], code: line.reason });
+  }
 
   try {
     const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);

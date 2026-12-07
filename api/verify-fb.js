@@ -20,8 +20,11 @@ module.exports = async (req, res) => {
     const user = await userFromRequest(req, admin);
     if (!admin || !user) return res.status(401).json({ error: 'No session' });
 
+    // One Facebook account = one active PetAlong account: if it was linked elsewhere, it moves here.
+    const fbId = String(d.user_id || '');
+    if (fbId) await admin.from('profiles').update({ fb_id: null, fb_verified: false }).eq('fb_id', fbId).neq('id', user.id);
     const { error } = await admin.from('profiles').upsert({
-      id: user.id, fb_verified: true, fb_verified_at: new Date().toISOString(),
+      id: user.id, fb_id: fbId || null, fb_verified: true, fb_verified_at: new Date().toISOString(),
       display_name: (me && me.name) ? String(me.name).slice(0, 80) : null,
     });
     if (error) { console.error('[verify-fb] upsert', error.message); return res.status(500).json({ error: 'Save failed' }); }

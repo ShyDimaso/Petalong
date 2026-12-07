@@ -55,4 +55,35 @@ async function userFromRequest(req, admin) {
   return data.user;
 }
 
-module.exports = { cors, normalizePhone, adminClient, userFromRequest };
+// Is this a real SIM-card mobile number? Uses Twilio Lookup v2 Line Type Intelligence ($0.008 per check).
+// Blocks internet numbers (Google Voice, TextNow = "nonFixedVoip"), landlines, toll-free, and non-US numbers.
+// Returns { ok: true, type, carrier } or { ok: false, reason: 'not_mobile' | 'not_us' | 'lookup_failed', type }.
+async function checkMobileLine(phone, fetchImpl) {
+  const f = fetchImpl || fetch;
+  const sid = process.env.TWILIO_ACCOUNT_SID, token = process.env.TWILIO_AUTH_TOKEN;
+  if (!sid || !token) return { ok: false, reason: 'lookup_failed' };
+  try {
+    const r = await f('https://lookups.twilio.com/v2/PhoneNumbers/' + encodeURIComponent(phone) + '?Fields=line_type_intelligence', {
+      headers: { Authorization: 'Basic ' + Buffer.from(sid + ':' + token).toString('base64') },
+    });
+    const j = await r.json();
+    if (!r.ok) { console.error('[lookup] http', r.status, j && j.code); return { ok: false, reason: 'lookup_failed' }; }
+    if (j.valid === false) return { ok: false, reason: 'not_mobile', type: 'invalid' };
+    if (j.country_code && j.country_code !== 'US') return { ok: false, reason: 'not_us', type: j.country_code };
+    const lti = j.line_type_intelligence || {};
+    if (lti.error_code) { console.error('[lookup] lti error', lti.error_code); return { ok: false, reason: lti.error_code === 60601 ? 'not_us' : 'lookup_failed' }; }
+    if (lti.type !== 'mobile') return { ok: false, reason: 'not_mobile', type: lti.type || 'unknown' };
+    return { ok: true, type: 'mobile', carrier: lti.carrier_name || null };
+  } catch (e) {
+    console.error('[lookup]', e && e.message);
+    return { ok: false, reason: 'lookup_failed' };
+  }
+}
+
+const PHONE_ERRORS = {
+  not_mobile: 'Use a mobile number with a SIM card. Internet numbers (Google Voice, TextNow and similar) and landlines are not accepted.',
+  not_us: 'Only US mobile numbers are accepted.',
+  lookup_failed: 'Could not check this number right now. Try again in a minute.',
+};
+
+module.exports = { cors, normalizePhone, adminClient, userFromRequest, checkMobileLine, PHONE_ERRORS };
