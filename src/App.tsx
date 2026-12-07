@@ -495,7 +495,11 @@ const TrustBadges = ({l,t}:{l:Listing,t:typeof T.en}) => (
 
 export default function App() {
   const [lang,setLang] = useState<"en"|"ru">("en");
-  const [view,setView] = useState("home");
+  // Direct links like petalonggo.com/terms open the matching page (needed for Facebook app review).
+  const [view,setView] = useState(() => {
+    const PATH_VIEWS: Record<string,string> = {"/terms":"terms","/privacy":"privacy","/about":"about","/how-it-works":"how"};
+    return PATH_VIEWS[window.location.pathname.replace(/\/+$/,"").toLowerCase()] || "home";
+  });
   const [filter,setFilter] = useState("all");
   const [filterCountry,setFilterCountry] = useState("all");
   const [filterPet,setFilterPet] = useState("all");
