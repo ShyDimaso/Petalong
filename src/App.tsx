@@ -52,7 +52,7 @@ const T = {
     whyTitle:"Why PetAlong?",
     why:[
       {icon:"💰",t:"Save money",d:"The driver is already making the trip, so you agree on a price directly — no courier markup."},
-      {icon:"👤",t:"Know who you deal with",d:"Users sign in with Facebook or a verified phone number. Always do your own checks before you agree."},
+      {icon:"👤",t:"Know who you deal with",d:"To post or message, everyone confirms both a Facebook account and a real mobile number (SIM card, no internet numbers). Always do your own checks before you agree."},
       {icon:"🌍",t:"Any country",d:"Post listings in the USA, Canada, Europe and beyond. Check pet entry rules before crossing borders."},
       {icon:"⚡",t:"Fast & simple",d:"Post in 2 minutes. No complicated forms, no waiting for quotes, no middlemen."},
     ],
@@ -90,7 +90,8 @@ const T = {
     chatTitle:"Chat", chatPh:"Type a message...", send:"Send",
     matchAlert:"🔔 Match found! A driver is heading your way →",
     matchAlertD:"🔔 Match found! A pet needs transport on your route →",
-    loginTitle:"Join PetAlong", loginSub:"Sign in to post listings or contact others",
+    loginTitle:"Join PetAlong", loginSub:"To post or message, confirm both: Facebook and your mobile phone",
+    fbDone:"Facebook confirmed", phoneDone:"Mobile phone confirmed", bothNeeded:"Step 2 of 2: confirm the other one too", mobileOnly:"Mobile number with a SIM card. Google Voice, TextNow and landlines are not accepted.", verifyFail:"Could not confirm on the server. Please try again.",
     fbBtn:"Continue with Facebook",
     phoneTitle:"Verify your phone",
     phoneSub:"We'll send a 6-digit code to confirm your number",
@@ -199,7 +200,7 @@ privacy@petalonggo.com`,
     whyTitle:"Почему PetAlong?",
     why:[
       {icon:"💰",t:"Экономия",d:"Водитель и так едет по маршруту, цену вы договариваете напрямую — без наценки перевозчика."},
-      {icon:"👤",t:"Видно, с кем имеете дело",d:"Вход через Facebook или подтверждённый номер телефона. Перед договорённостью всегда проверяйте сами."},
+      {icon:"👤",t:"Видно, с кем имеете дело",d:"Чтобы размещать объявления и писать, каждый подтверждает и Facebook, и настоящий мобильный номер (SIM-карта, без интернет-номеров). Перед договорённостью всегда проверяйте сами."},
       {icon:"🌍",t:"Любая страна",d:"Объявления в США, Канаде, Европе и других странах. Перед пересечением границы проверьте правила ввоза животных."},
       {icon:"⚡",t:"Быстро и просто",d:"Разместить объявление за 2 минуты. Без сложных форм, без ожидания, без посредников."},
     ],
@@ -237,7 +238,8 @@ privacy@petalonggo.com`,
     chatTitle:"Чат", chatPh:"Написать сообщение...", send:"Отправить",
     matchAlert:"🔔 Совпадение! Водитель едет по вашему маршруту →",
     matchAlertD:"🔔 Совпадение! Есть питомец на вашем маршруте →",
-    loginTitle:"Войти в PetAlong", loginSub:"Войдите чтобы размещать объявления или писать другим",
+    loginTitle:"Войти в PetAlong", loginSub:"Чтобы размещать объявления и писать, подтвердите оба: Facebook и мобильный телефон",
+    fbDone:"Facebook подтверждён", phoneDone:"Мобильный подтверждён", bothNeeded:"Шаг 2 из 2: подтвердите и второе", mobileOnly:"Мобильный номер с SIM-картой. Google Voice, TextNow и стационарные не принимаются.", verifyFail:"Не удалось подтвердить на сервере. Попробуйте ещё раз.",
     fbBtn:"Войти через Facebook",
     phoneTitle:"Подтвердите телефон",
     phoneSub:"Отправим 6-значный код для подтверждения номера",
@@ -391,12 +393,21 @@ const sbRecordTerms = async () => {
   } catch(e){ console.error("[PetAlong] terms", e); }
 };
 // Ask the server to verify a Facebook token and mark the profile as fb_verified.
-const verifyFbOnServer = async (fbAccessToken:string) => {
+const verifyFbOnServer = async (fbAccessToken:string): Promise<boolean> => {
   try {
     const token = await getAccessToken();
-    if(!token) return;
-    await fetch("/api/verify-fb",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({accessToken:fbAccessToken})});
-  } catch(e){ console.error("[PetAlong] verify-fb", e); }
+    if(!token) return false;
+    const r = await fetch("/api/verify-fb",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({accessToken:fbAccessToken})});
+    return r.ok;
+  } catch(e){ console.error("[PetAlong] verify-fb", e); return false; }
+};
+// What has the server confirmed for this browser's account? (profiles row is readable only by its owner)
+const sbFetchVerif = async (): Promise<{fb:boolean; phone:boolean}> => {
+  if(!sb) return {fb:false, phone:false};
+  const id = await getMyId();
+  if(!id) return {fb:false, phone:false};
+  const { data } = await sb.from("profiles").select("fb_verified,phone_verified").eq("id", id).maybeSingle();
+  return {fb: !!(data && data.fb_verified), phone: !!(data && data.phone_verified)};
 };
 // Shrink a photo in the browser (max 1024px, JPEG) before upload: saves storage and mobile data.
 const shrinkImage = (dataUrl:string, max=1024): Promise<Blob> => new Promise((resolve,reject)=>{
@@ -515,6 +526,9 @@ export default function App() {
   const [agreed,setAgreed] = useState<boolean>(()=>{ try { return localStorage.getItem(TERMS_KEY)===TERMS_VERSION; } catch(e){ return false; } });
   const [driverLegalOk,setDriverLegalOk] = useState(false);
   const [termsNudge,setTermsNudge] = useState(false);
+  const [verif,setVerif] = useState<{fb:boolean; phone:boolean}>({fb:false, phone:false});
+  const fullyVerified = verif.fb && verif.phone;
+  const refreshVerif = async () => { try { const v = await sbFetchVerif(); setVerif(v); return v; } catch(e){ return verif; } };
   const acceptTerms = () => { setAgreed(true); setTermsNudge(false); setLoginErr(""); try { localStorage.setItem(TERMS_KEY, TERMS_VERSION); } catch(e){} };
 
   // ─── FACEBOOK LOGIN (JS SDK) ───────────────────────────────────────────────
@@ -528,9 +542,14 @@ export default function App() {
         FB.api('/me',{fields:'name,picture'},(user:any)=>{
           if(user && user.name) setUserName(user.name);
           if(user && user.picture && user.picture.data) setUserPhoto(user.picture.data.url);
-          setLoggedIn(true); setShowLogin(false); setLoginStep("main");
+          setLoggedIn(true); setLoginStep("main");
           rememberLogin(user && user.name ? user.name : "", user && user.picture && user.picture.data ? user.picture.data.url : "");
-          if(response.authResponse.accessToken) verifyFbOnServer(response.authResponse.accessToken);
+          (async()=>{
+            const ok = response.authResponse.accessToken ? await verifyFbOnServer(response.authResponse.accessToken) : false;
+            const v = await refreshVerif();
+            if(!ok) setLoginErr(T[lang].verifyFail);
+            else if(v.fb && v.phone) setShowLogin(false);
+          })();
         });
       } else {
         setLoginErr(lang==="ru"?"Вход через Facebook отменён":"Facebook login cancelled");
@@ -559,7 +578,10 @@ export default function App() {
       });
       const data = await r.json();
       if(r.ok){ setLoginPhone(phone); setLoginStep("code"); }
-      else { setLoginErr(data.error || (lang==="ru"?"Ошибка отправки кода":"Failed to send code")); }
+      else {
+        const ruErr: Record<string,string> = { not_mobile:"Нужен мобильный номер с SIM-картой. Интернет-номера (Google Voice, TextNow) и стационарные не принимаются.", not_us:"Принимаются только мобильные номера США.", lookup_failed:"Не удалось проверить номер. Попробуйте через минуту.", bad_format:"Введите 10 цифр номера США, напр. 402 555 0100" };
+        setLoginErr((lang==="ru" && data.code && ruErr[data.code]) || data.error || (lang==="ru"?"Ошибка отправки кода":"Failed to send code"));
+      }
     } catch(e){ setLoginErr(lang==="ru"?"Ошибка сети":"Network error"); }
     setLoginLoading(false);
   };
@@ -577,7 +599,12 @@ export default function App() {
         body:JSON.stringify({phone:loginPhone,code:loginCode})
       });
       const data = await r.json();
-      if(r.ok && data.success){ setLoggedIn(true); setShowLogin(false); setLoginStep("main"); rememberLogin("", ""); }
+      if(r.ok && data.success){
+        setLoggedIn(true); setLoginStep("main"); setLoginCode("");
+        if(!userName) rememberLogin("", "");
+        const v = await refreshVerif();
+        if(v.fb && v.phone) setShowLogin(false);
+      }
       else { setLoginErr(data.error || (lang==="ru"?"Неверный код":"Invalid code")); }
     } catch(e){ setLoginErr(lang==="ru"?"Ошибка сети":"Network error"); }
     setLoginLoading(false);
@@ -621,7 +648,7 @@ export default function App() {
   useEffect(()=>{
     try { const saved = JSON.parse(localStorage.getItem(LOGIN_KEY)||"null");
       if(saved){ setLoggedIn(true); setUserName(saved.name||""); setUserPhoto(saved.photo||""); } } catch(e){}
-    getMyId().then(id=>setMyId(id)).catch(()=>{});
+    getMyId().then(id=>{ setMyId(id); if(id) refreshVerif(); }).catch(()=>{});
   },[]);
 
   // подхват входа Facebook после редиректа (важно для телефона)
@@ -636,8 +663,10 @@ export default function App() {
             if(user && user.name){
               setUserName(user.name);
               if(user.picture && user.picture.data && user.picture.data.url) setUserPhoto(user.picture.data.url);
-              setLoggedIn(true); setShowLogin(false);
+              setLoggedIn(true);
               rememberLogin(user.name, user.picture && user.picture.data ? user.picture.data.url : "");
+              if(response.authResponse && response.authResponse.accessToken)
+                verifyFbOnServer(response.authResponse.accessToken).then(()=>refreshVerif());
             }
           });
         }
@@ -669,7 +698,7 @@ export default function App() {
     }
   },[view, allMsgs.length]); // eslint-disable-line
   const openChat = (l:Listing, other:{id:string,name:string}) => {
-    if(!loggedIn){ setShowLogin(true); return; }
+    if(!loggedIn || !fullyVerified){ setShowLogin(true); return; }
     setChatWith(l); setChatOther(other); setChatErr(""); nav("chat");
   };
   const sendMsg = async () => {
@@ -699,7 +728,7 @@ export default function App() {
   })();
 
   const submitListing = async (kind:"owner"|"driver") => {
-    if(!loggedIn){ setShowLogin(true); return; }
+    if(!loggedIn || !fullyVerified){ setShowLogin(true); return; }
     setPostErr("");
     const f:any = kind==="owner" ? oF : dF;
     if(!f.from.trim() || !f.to.trim()){ setPostErr(lang==="ru"?"Укажите откуда и куда":"Please enter both From and To"); return; }
@@ -831,14 +860,21 @@ export default function App() {
             <span>{t.agreeText} <span onClick={e=>{e.preventDefault();setShowLogin(false);nav("terms");}} style={{color:C.orange,textDecoration:"underline"}}>{t.footer.links.terms}</span> · <span onClick={e=>{e.preventDefault();setShowLogin(false);nav("privacy");}} style={{color:C.orange,textDecoration:"underline"}}>{t.footer.links.privacy}</span></span>
           </label>
           {termsNudge && !agreed && <div style={{fontSize:13,color:C.red,fontWeight:700,marginBottom:14}}>☝ {t.agreeNeeded}</div>}
+          {(verif.fb||verif.phone) && !(verif.fb&&verif.phone) && <div style={{fontSize:13,color:C.orange,fontWeight:700,marginBottom:12}}>{t.bothNeeded}</div>}
+          {verif.fb ? <div style={{width:"100%",border:`1px solid ${C.green}`,background:"rgba(63,185,80,.1)",borderRadius:12,padding:"13px 16px",color:C.green,fontSize:15,fontWeight:700,marginBottom:16,textAlign:"center" as const}}>✓ {t.fbDone}</div> : <>
           <button onClick={handleFacebookLogin} style={{width:"100%",background:"#1877f2",border:"none",borderRadius:12,padding:"15px 20px",color:C.white,fontSize:15,fontWeight:700,cursor:"pointer",marginBottom:16,display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
             <span style={{fontSize:20,fontWeight:900}}>f</span> {t.fbBtn}
           </button>
+          </>}
           <div style={{fontSize:11,color:C.muted2,textAlign:"center" as const,lineHeight:1.6,marginBottom:20}}>{t.loginNote}</div>
           <Divider label={t.phoneTitle}/>
+          {verif.phone ? <div style={{width:"100%",border:`1px solid ${C.green}`,background:"rgba(63,185,80,.1)",borderRadius:12,padding:"13px 16px",color:C.green,fontSize:15,fontWeight:700,marginBottom:16,textAlign:"center" as const}}>✓ {t.phoneDone}</div> : <>
           <Field label={t.phone} ph={t.phonePh} val={loginPhone} onChange={e=>setLoginPhone(e.target.value)} type="tel"/>
-          {loginErr && <div style={{fontSize:12,color:C.red,marginBottom:10,marginTop:-6}}>{loginErr}</div>}
+          <div style={{fontSize:11,color:C.muted2,marginTop:-8,marginBottom:10,lineHeight:1.5}}>{t.mobileOnly}</div>
+          {loginErr && <div style={{fontSize:12,color:C.red,marginBottom:10}}>{loginErr}</div>}
           <SubmitBtn label={loginLoading?"...":t.sendCode} onClick={handleSendCode}/>
+          </>}
+          {verif.phone && loginErr && <div style={{fontSize:12,color:C.red,marginTop:10}}>{loginErr}</div>}
         </>}
         {loginStep==="code" && <>
           <div style={{fontWeight:800,fontSize:20,marginBottom:6,color:C.white}}>{t.phoneTitle}</div>
