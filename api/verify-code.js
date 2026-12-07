@@ -1,5 +1,5 @@
 const twilio = require('twilio');
-const { cors, normalizePhone, adminClient, userFromRequest } = require('./_lib');
+const { cors, normalizePhone, adminClient, userFromRequest, checkMobileLine } = require('./_lib');
 
 module.exports = async (req, res) => {
   if (!cors(req, res)) return;
@@ -20,9 +20,11 @@ module.exports = async (req, res) => {
     // One phone = one active account: if this number was verified on another account, it moves here.
     await admin.from('profiles').update({ phone: null, phone_verified: false, phone_line_type: null })
       .eq('phone', phone).neq('id', user.id);
-    // The code could only be sent after send-code confirmed a SIM-card mobile line, so the type is "mobile".
+    // Record the real line type. "unchecked" = Twilio Lookup was unavailable (trial account); re-check later.
+    const line = await checkMobileLine(phone);
+    if (!line.ok && line.reason !== 'lookup_failed') return res.status(400).json({ error: 'Use a mobile number with a SIM card.', code: line.reason });
     const { error } = await admin.from('profiles').upsert({
-      id: user.id, phone, phone_line_type: 'mobile', phone_verified: true, phone_verified_at: new Date().toISOString(),
+      id: user.id, phone, phone_line_type: line.ok ? 'mobile' : 'unchecked', phone_verified: true, phone_verified_at: new Date().toISOString(),
     });
     if (error) { console.error('[verify-code] profile upsert', error.message); return res.status(500).json({ error: 'Save failed. Try again.' }); }
     res.status(200).json({ success: true });

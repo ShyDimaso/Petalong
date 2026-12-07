@@ -8,9 +8,13 @@ module.exports = async (req, res) => {
 
   // Real SIM-card mobile numbers only. Checked BEFORE sending, so we never pay for SMS to fake numbers.
   const line = await checkMobileLine(phone);
-  if (!line.ok) {
+  // If Twilio Lookup itself is unavailable (e.g. trial account quota, error 60627), do not lock everyone out:
+  // send the SMS anyway; verify-code records the number as "unchecked". Known non-mobile numbers are always blocked.
+  if (!line.ok && line.reason === 'lookup_failed') {
+    console.warn('[send-code] lookup unavailable, sending without line check:', line.detail);
+  } else if (!line.ok) {
     console.warn('[send-code] rejected', line.reason, line.type || '');
-    return res.status(line.reason === 'lookup_failed' ? 503 : 400).json({ error: PHONE_ERRORS[line.reason], code: line.reason, detail: line.detail || undefined });
+    return res.status(400).json({ error: PHONE_ERRORS[line.reason], code: line.reason });
   }
 
   try {
