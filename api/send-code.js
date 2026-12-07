@@ -1,14 +1,10 @@
 const twilio = require('twilio');
+const { cors, normalizePhone } = require('./_lib');
 
 module.exports = async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-
-  const { phone } = req.body;
-  if (!phone) return res.status(400).json({ error: 'Phone number required' });
+  if (!cors(req, res)) return;
+  const phone = normalizePhone(req.body && req.body.phone);
+  if (!phone) return res.status(400).json({ error: 'Enter a US or Canada number, e.g. +1 402 555 0100' });
 
   try {
     const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
@@ -16,6 +12,9 @@ module.exports = async (req, res) => {
       .verifications.create({ to: phone, channel: 'sms' });
     res.status(200).json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message, code: err.code, status: err.status, moreInfo: err.moreInfo });
+    // Full details go to Vercel logs only; the browser gets a generic message.
+    console.error('[send-code]', err && err.code, err && err.status, err && err.message);
+    const tooMany = err && (err.status === 429 || err.code === 60203);
+    res.status(tooMany ? 429 : 500).json({ error: tooMany ? 'Too many attempts. Try again later.' : 'Could not send the code. Try again later.' });
   }
 };
