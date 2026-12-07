@@ -39,7 +39,7 @@ const T = {
     logo:"PetAlong", tagline:"Pets travel with people already going their way",
     signIn:"Sign in", signOut:"Sign out", myProfile:"My profile",
     iNeed:"I need transport", iNeedDesc:"Post your pet so drivers going your way can see it",
-    iDrive:"I'm driving", iDriveDesc:"Post your route and earn by taking a pet along",
+    iDrive:"I'm driving", iDriveDesc:"Post your route so pet owners going your way can find you",
     browse:"Browse all listings →",
     howTitle:"How PetAlong works",
     how:[
@@ -98,6 +98,13 @@ const T = {
     codeSent:"Code sent! Check your SMS.",
     codePh:"Enter 6-digit code",
     loginNote:"We only use your Facebook name and photo. We never post on your behalf.",
+    agreeText:"I agree to the Terms of Service and Privacy Policy. I understand PetAlong is only a bulletin board: it does not transport animals, does not check users and takes no part in any deal.",
+    agreeNeeded:"Please accept the Terms first",
+    driverLegal:"I am solely responsible for following all laws that apply to me, including USDA APHIS Animal Welfare Act rules if I transport animals for compensation.",
+    driverLegalNeeded:"Please confirm the responsibility statement",
+    emptyTitle:"No listings here yet",
+    emptySub:"Be the first: post your request or your route. It is free and takes 2 minutes.",
+    photoUploading:"Uploading photo…", photoFailed:"Photo could not be uploaded, the listing was saved without it.",
     reportTitle:"Report this listing",
     reportReasons:["Spam or fake listing","Suspicious or unsafe behavior","Wrong category","Scam attempt","Animal welfare concern","Other"],
     reportSubmit:"Submit report", reportCancel:"Cancel",
@@ -238,6 +245,13 @@ privacy@petalonggo.com`,
     codeSent:"Код отправлен! Проверьте SMS.",
     codePh:"Введите 6-значный код",
     loginNote:"Мы используем только ваше имя и фото с Facebook. Мы никогда не публикуем от вашего имени.",
+    agreeText:"Я принимаю Условия использования и Политику конфиденциальности. Я понимаю, что PetAlong — только доска объявлений: не перевозит животных, не проверяет пользователей и не участвует в сделках.",
+    agreeNeeded:"Сначала примите Условия",
+    driverLegal:"Я сам отвечаю за соблюдение всех применимых ко мне законов, включая правила USDA APHIS (Animal Welfare Act), если перевожу животных за плату.",
+    driverLegalNeeded:"Подтвердите заявление об ответственности",
+    emptyTitle:"Здесь пока нет объявлений",
+    emptySub:"Будьте первым: разместите запрос или маршрут. Бесплатно, 2 минуты.",
+    photoUploading:"Загружаем фото…", photoFailed:"Фото не загрузилось, объявление сохранено без него.",
     reportTitle:"Пожаловаться на объявление",
     reportReasons:["Спам или фейк","Подозрительное поведение","Неверная категория","Попытка мошенничества","Угроза животному","Другое"],
     reportSubmit:"Отправить жалобу", reportCancel:"Отмена",
@@ -275,7 +289,7 @@ const MOCK = [
 ];
 
 
-type Listing = typeof MOCK[0] & {ownerId?: string|null};
+type Listing = typeof MOCK[0] & {ownerId?: string|null; photo?: string|null};
 
 // ─── SUPABASE (REST, без доп. библиотек) ──────────────────────────────────────
 const SB_URL = (process.env.REACT_APP_SUPABASE_URL || "").replace(/\/$/,"");
@@ -306,6 +320,7 @@ const fromRow = (r:any): Listing => {
     rating: Number(r.rating) || 0, reviews: Number(r.reviews) || 0,
     notes: r.notes || "",
     ownerId: r.owner_id || null,
+    photo: r.photo_url || null,
   } as Listing;
 };
 const sb = SB_ON ? createClient(SB_URL, SB_KEY) : null;
@@ -358,6 +373,53 @@ const sbMarkRead = async (listingId:string, otherId:string, myId:string) => {
     .eq("listing_id", listingId).eq("sender_id", otherId).eq("recipient_id", myId).is("read_at", null);
 };
 const LOGIN_KEY = "petalong_login";
+const TERMS_KEY = "petalong_terms_v1";
+const TERMS_VERSION = "2026-12-06";
+const getAccessToken = async (): Promise<string|null> => {
+  if(!sb) return null;
+  await ensureSession();
+  const { data } = await sb.auth.getSession();
+  return data.session ? data.session.access_token : null;
+};
+// Save the "I agree" fact server-side (profiles row). Fails silently if the table is not created yet.
+const sbRecordTerms = async () => {
+  if(!sb) return;
+  try {
+    const id = await ensureSession();
+    if(!id) return;
+    await sb.from("profiles").upsert({ id, terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString() });
+  } catch(e){ console.error("[PetAlong] terms", e); }
+};
+// Ask the server to verify a Facebook token and mark the profile as fb_verified.
+const verifyFbOnServer = async (fbAccessToken:string) => {
+  try {
+    const token = await getAccessToken();
+    if(!token) return;
+    await fetch("/api/verify-fb",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({accessToken:fbAccessToken})});
+  } catch(e){ console.error("[PetAlong] verify-fb", e); }
+};
+// Shrink a photo in the browser (max 1024px, JPEG) before upload: saves storage and mobile data.
+const shrinkImage = (dataUrl:string, max=1024): Promise<Blob> => new Promise((resolve,reject)=>{
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, max/Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+    const ctx = c.getContext("2d"); if(!ctx){ reject(new Error("no canvas")); return; }
+    ctx.drawImage(img,0,0,c.width,c.height);
+    c.toBlob(b=> b ? resolve(b) : reject(new Error("toBlob failed")), "image/jpeg", 0.82);
+  };
+  img.onerror = () => reject(new Error("bad image"));
+  img.src = dataUrl;
+});
+const sbUploadPetPhoto = async (dataUrl:string): Promise<string> => {
+  const id = await ensureSession();
+  const blob = await shrinkImage(dataUrl);
+  const path = `${id}/${Date.now()}.jpg`;
+  const { error } = await sb!.storage.from("pet-photos").upload(path, blob, { contentType:"image/jpeg", upsert:false });
+  if(error) throw error;
+  return sb!.storage.from("pet-photos").getPublicUrl(path).data.publicUrl;
+};
 
 const openMaps = (a: string, b: string) => window.open(`https://www.google.com/maps/dir/${encodeURIComponent(a)}/${encodeURIComponent(b)}`,"_blank");
 
@@ -446,10 +508,14 @@ export default function App() {
   const [loginLoading,setLoginLoading] = useState(false);
   const [userName,setUserName] = useState("");
   const [userPhoto,setUserPhoto] = useState("");
+  const [agreed,setAgreed] = useState<boolean>(()=>{ try { return localStorage.getItem(TERMS_KEY)===TERMS_VERSION; } catch(e){ return false; } });
+  const [driverLegalOk,setDriverLegalOk] = useState(false);
+  const acceptTerms = () => { setAgreed(true); try { localStorage.setItem(TERMS_KEY, TERMS_VERSION); } catch(e){} };
 
   // ─── FACEBOOK LOGIN (JS SDK) ───────────────────────────────────────────────
   const handleFacebookLogin = () => {
     setLoginErr("");
+    if(!agreed){ setLoginErr(T[lang].agreeNeeded); return; }
     const FB = (window as any).FB;
     if(!FB){ setLoginErr(lang==="ru"?"Facebook не загрузился, обновите страницу":"Facebook not loaded, please refresh"); return; }
     FB.login((response:any)=>{
@@ -459,6 +525,7 @@ export default function App() {
           if(user && user.picture && user.picture.data) setUserPhoto(user.picture.data.url);
           setLoggedIn(true); setShowLogin(false); setLoginStep("main");
           rememberLogin(user && user.name ? user.name : "", user && user.picture && user.picture.data ? user.picture.data.url : "");
+          if(response.authResponse.accessToken) verifyFbOnServer(response.authResponse.accessToken);
         });
       } else {
         setLoginErr(lang==="ru"?"Вход через Facebook отменён":"Facebook login cancelled");
@@ -469,6 +536,7 @@ export default function App() {
   // ─── SMS: SEND CODE (Twilio Verify) ────────────────────────────────────────
   const handleSendCode = async () => {
     setLoginErr("");
+    if(!agreed){ setLoginErr(T[lang].agreeNeeded); return; }
     let phone = loginPhone.replace(/[^\d+]/g,'');
     if(!phone.startsWith('+')) phone = '+'+phone;
     if(phone.length < 11){ setLoginErr(lang==="ru"?"Введите номер с кодом страны, напр. +15312201620":"Enter number with country code, e.g. +15312201620"); return; }
@@ -491,9 +559,11 @@ export default function App() {
     setLoginErr("");
     setLoginLoading(true);
     try {
+      let token: string|null = null;
+      try { token = await getAccessToken(); } catch(e){}
       const r = await fetch("/api/verify-code",{
         method:"POST",
-        headers:{"Content-Type":"application/json"},
+        headers:{"Content-Type":"application/json", ...(token ? {"Authorization":"Bearer "+token} : {})},
         body:JSON.stringify({phone:loginPhone,code:loginCode})
       });
       const data = await r.json();
@@ -567,7 +637,7 @@ export default function App() {
   },[]); // eslint-disable-line
   const rememberLogin = (name:string, photo:string) => {
     try { localStorage.setItem(LOGIN_KEY, JSON.stringify({name,photo})); } catch(e){}
-    ensureSession().then(id=>setMyId(id)).catch(e=>console.error("[PetAlong] session",e));
+    ensureSession().then(id=>{ setMyId(id); sbRecordTerms(); }).catch(e=>console.error("[PetAlong] session",e));
   };
   const loadMsgs = async () => {
     if(!SB_ON || !myId) return;
@@ -623,6 +693,7 @@ export default function App() {
     setPostErr("");
     const f:any = kind==="owner" ? oF : dF;
     if(!f.from.trim() || !f.to.trim()){ setPostErr(lang==="ru"?"Укажите откуда и куда":"Please enter both From and To"); return; }
+    if(kind==="driver" && !driverLegalOk){ setPostErr(t.driverLegalNeeded); return; }
     if(!SB_ON){ nav("posted"); return; }
     const row:Record<string,any> = kind==="owner" ? {
       type:"owner", from_location:oF.from.trim(), to_location:oF.to.trim(), country:selectedCountry,
@@ -637,10 +708,12 @@ export default function App() {
     };
     row.user_name = userName || "PetAlong user";
     row.member_since = String(new Date().getFullYear());
-    row.rating = 0; row.reviews = 0;
-    row.fb_connected = !!userName;
-    row.phone_verified = !userName && loggedIn;
+    // rating / reviews / fb_connected / phone_verified are set by the database trigger, never by the browser
     setPosting(true);
+    if(kind==="owner" && petPhoto){
+      try { row.photo_url = await sbUploadPetPhoto(petPhoto); }
+      catch(e){ console.error("[PetAlong] photo",e); alert(t.photoFailed); }
+    }
     try { await sbInsertListing(row); setMyId(await getMyId()); await loadListings(); nav("posted"); }
     catch(e:any){ console.error("[PetAlong] post listing",e); setPostErr(lang==="ru"?"Не удалось сохранить объявление, попробуйте ещё раз":"Could not save the listing, please try again"); }
     setPosting(false);
@@ -742,7 +815,11 @@ export default function App() {
       <div onClick={e=>e.stopPropagation()} style={{background:C.card2,border:`1px solid ${C.border}`,borderRadius:20,padding:32,width:"100%",maxWidth:380}}>
         {loginStep==="main" && <>
           <div style={{fontWeight:800,fontSize:22,marginBottom:6,color:C.white}}>{t.loginTitle}</div>
-          <div style={{fontSize:14,color:C.muted,marginBottom:24}}>{t.loginSub}</div>
+          <div style={{fontSize:14,color:C.muted,marginBottom:16}}>{t.loginSub}</div>
+          <label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:12,color:"#c9d1d9",lineHeight:1.5,marginBottom:16,cursor:"pointer"}}>
+            <input type="checkbox" checked={agreed} onChange={e=>{ if(e.target.checked) acceptTerms(); else { setAgreed(false); try{localStorage.removeItem(TERMS_KEY);}catch(err){} } }} style={{marginTop:3,width:18,height:18,accentColor:C.orange,flexShrink:0}}/>
+            <span>{t.agreeText} <span onClick={e=>{e.preventDefault();setShowLogin(false);nav("terms");}} style={{color:C.orange,textDecoration:"underline"}}>{t.footer.links.terms}</span> · <span onClick={e=>{e.preventDefault();setShowLogin(false);nav("privacy");}} style={{color:C.orange,textDecoration:"underline"}}>{t.footer.links.privacy}</span></span>
+          </label>
           <button onClick={handleFacebookLogin} style={{width:"100%",background:"#1877f2",border:"none",borderRadius:12,padding:"15px 20px",color:C.white,fontSize:15,fontWeight:700,cursor:"pointer",marginBottom:16,display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
             <span style={{fontSize:20,fontWeight:900}}>f</span> {t.fbBtn}
           </button>
@@ -816,6 +893,7 @@ export default function App() {
             {l.reviews>0 ? <><Stars rating={l.rating}/><span style={{fontSize:11,color:C.muted2}}>({l.reviews})</span></> : <span style={{fontSize:11,color:C.green}}>New</span>}
           </div>
           <TrustBadges l={l} t={t}/>
+          {l.photo && <img src={l.photo} alt={l.animal||"pet"} loading="lazy" style={{width:"100%",maxHeight:220,objectFit:"cover" as const,borderRadius:10,marginTop:10}}/>}
           {l.notes && <div style={{fontSize:12,color:C.muted,marginTop:8,fontStyle:"italic" as const}}>"{l.notes}"</div>}
           <div style={{display:"flex",gap:6,flexWrap:"wrap" as const,marginTop:12}}>
             <button onClick={()=>openMaps(l.from,l.to)} style={{background:"transparent",border:`1px solid #238636`,color:C.green,padding:"7px 12px",borderRadius:10,fontSize:12,cursor:"pointer",fontWeight:600}}>{t.viewMap}</button>
@@ -939,7 +1017,14 @@ export default function App() {
         {filtered.map(l=><ListingCard key={l.id} l={l}/>)}
         {listLoading && <div style={{textAlign:"center" as const,padding:"60px 20px",color:C.muted}}>{lang==="ru"?"Загрузка…":"Loading…"}</div>}
         {listErr && <div style={{textAlign:"center" as const,padding:"20px",color:C.red}}>{listErr}</div>}
-        {!listLoading && !listErr && filtered.length===0 && <div style={{textAlign:"center" as const,padding:"60px 20px",color:C.muted}}>No listings found. Try adjusting filters.</div>}
+        {!listLoading && !listErr && filtered.length===0 && <div style={{textAlign:"center" as const,padding:"48px 20px",color:C.muted}}>
+          <div style={{fontSize:18,fontWeight:700,color:C.white,marginBottom:8}}>{t.emptyTitle}</div>
+          <div style={{fontSize:14,marginBottom:20,lineHeight:1.6}}>{t.emptySub}</div>
+          <div style={{display:"flex",gap:10,justifyContent:"center",flexWrap:"wrap" as const}}>
+            <button onClick={()=>nav("owner")} style={{background:C.orange,border:"none",borderRadius:100,padding:"10px 18px",color:C.bg,fontWeight:700,cursor:"pointer"}}>{t.iNeed}</button>
+            <button onClick={()=>nav("driver")} style={{background:"transparent",border:`1px solid ${C.green}`,borderRadius:100,padding:"10px 18px",color:C.green,fontWeight:700,cursor:"pointer"}}>{t.iDrive}</button>
+          </div>
+        </div>}
       </div>
       <Footer/>
     </div>
@@ -1021,8 +1106,10 @@ export default function App() {
         <Field label={t.notes} ph={t.notesPh} val={dF.notes} onChange={e=>setDF({...dF,notes:e.target.value})} multiline/>
         <Divider label={t.contactPrefs}/>
         <Toggle label={t.openChat} sub="Free in-app messaging" checked={dF.openChat} onChange={()=>setDF({...dF,openChat:!dF.openChat})}/>
-        
-        
+        <label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:12,color:"#c9d1d9",lineHeight:1.5,margin:"8px 0 12px",cursor:"pointer"}}>
+          <input type="checkbox" checked={driverLegalOk} onChange={e=>setDriverLegalOk(e.target.checked)} style={{marginTop:3,width:18,height:18,accentColor:C.orange,flexShrink:0}}/>
+          <span>{t.driverLegal}</span>
+        </label>
         {postErr&&<div style={{color:C.red,fontSize:13,marginTop:8}}>{postErr}</div>}
         <SubmitBtn label={posting?"...":t.postD} onClick={()=>{if(!posting)submitListing("driver");}}/>
       </div>
@@ -1094,7 +1181,7 @@ export default function App() {
           <TrustBadges l={profileUser} t={t}/>
         </div>
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:20,marginBottom:16}}>
-          <div style={{fontWeight:700,fontSize:15,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const,fontSize:11}}>Active listing</div>
+          <div style={{fontWeight:700,marginBottom:14,color:C.muted,letterSpacing:"1px",textTransform:"uppercase" as const,fontSize:11}}>Active listing</div>
           <ListingCard l={profileUser}/>
         </div>
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:20}}>
