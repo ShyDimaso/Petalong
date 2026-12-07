@@ -73,7 +73,7 @@ const T = {
     openChat:"Open for in-app chat messages",
     openCalls:"Open for direct phone calls",
     openSMS:"Open for SMS messages",
-    phone:"Phone number", phonePh:"+1 (555) 000-0000",
+    phone:"Phone number", phonePh:"(402) 555-0100",
     notes:"Additional notes (optional)", notesPh:"Any special requirements, pet behavior, preferred timing...",
     post:"Post my request →", postD:"Post my route →",
     back:"← Back", posted:"Posted!", postedSub:"Your listing is live on PetAlong!",
@@ -220,7 +220,7 @@ privacy@petalonggo.com`,
     openChat:"Открыт для чата",
     openCalls:"Открыт для звонков",
     openSMS:"Открыт для SMS",
-    phone:"Номер телефона", phonePh:"+1 (555) 000-0000",
+    phone:"Номер телефона", phonePh:"(402) 555-0100",
     notes:"Дополнительно (необязательно)", notesPh:"Особые требования, характер питомца, удобное время...",
     post:"Разместить запрос →", postD:"Разместить маршрут →",
     back:"← Назад", posted:"Размещено!", postedSub:"Ваше объявление опубликовано на PetAlong!",
@@ -514,12 +514,13 @@ export default function App() {
   const [userPhoto,setUserPhoto] = useState("");
   const [agreed,setAgreed] = useState<boolean>(()=>{ try { return localStorage.getItem(TERMS_KEY)===TERMS_VERSION; } catch(e){ return false; } });
   const [driverLegalOk,setDriverLegalOk] = useState(false);
-  const acceptTerms = () => { setAgreed(true); try { localStorage.setItem(TERMS_KEY, TERMS_VERSION); } catch(e){} };
+  const [termsNudge,setTermsNudge] = useState(false);
+  const acceptTerms = () => { setAgreed(true); setTermsNudge(false); setLoginErr(""); try { localStorage.setItem(TERMS_KEY, TERMS_VERSION); } catch(e){} };
 
   // ─── FACEBOOK LOGIN (JS SDK) ───────────────────────────────────────────────
   const handleFacebookLogin = () => {
     setLoginErr("");
-    if(!agreed){ setLoginErr(T[lang].agreeNeeded); return; }
+    if(!agreed){ setTermsNudge(true); return; }
     const FB = (window as any).FB;
     if(!FB){ setLoginErr(lang==="ru"?"Facebook не загрузился, обновите страницу":"Facebook not loaded, please refresh"); return; }
     FB.login((response:any)=>{
@@ -540,10 +541,15 @@ export default function App() {
   // ─── SMS: SEND CODE (Twilio Verify) ────────────────────────────────────────
   const handleSendCode = async () => {
     setLoginErr("");
-    if(!agreed){ setLoginErr(T[lang].agreeNeeded); return; }
+    if(!agreed){ setTermsNudge(true); return; }
+    // US/Canada by default: "4025550100" or "(402) 555-0100" becomes +14025550100.
     let phone = loginPhone.replace(/[^\d+]/g,'');
-    if(!phone.startsWith('+')) phone = '+'+phone;
-    if(phone.length < 11){ setLoginErr(lang==="ru"?"Введите номер с кодом страны, напр. +15312201620":"Enter number with country code, e.g. +15312201620"); return; }
+    if(!phone.startsWith('+')){
+      if(phone.length===10) phone = '+1'+phone;
+      else if(phone.length===11 && phone.startsWith('1')) phone = '+'+phone;
+      else phone = '+'+phone;
+    }
+    if(!/^\+1\d{10}$/.test(phone)){ setLoginErr(lang==="ru"?"Введите 10 цифр номера США, напр. 402 555 0100":"Enter a 10-digit US number, e.g. 402 555 0100"); return; }
     setLoginLoading(true);
     try {
       const r = await fetch("/api/send-code",{
@@ -820,10 +826,11 @@ export default function App() {
         {loginStep==="main" && <>
           <div style={{fontWeight:800,fontSize:22,marginBottom:6,color:C.white}}>{t.loginTitle}</div>
           <div style={{fontSize:14,color:C.muted,marginBottom:16}}>{t.loginSub}</div>
-          <label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:12,color:"#c9d1d9",lineHeight:1.5,marginBottom:16,cursor:"pointer"}}>
+          <label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:12,color:"#c9d1d9",lineHeight:1.5,marginBottom:termsNudge&&!agreed?8:16,cursor:"pointer",padding:termsNudge&&!agreed?10:0,borderRadius:10,border:termsNudge&&!agreed?`2px solid ${C.red}`:"2px solid transparent",background:termsNudge&&!agreed?"rgba(248,81,73,.08)":"transparent"}}>
             <input type="checkbox" checked={agreed} onChange={e=>{ if(e.target.checked) acceptTerms(); else { setAgreed(false); try{localStorage.removeItem(TERMS_KEY);}catch(err){} } }} style={{marginTop:3,width:18,height:18,accentColor:C.orange,flexShrink:0}}/>
             <span>{t.agreeText} <span onClick={e=>{e.preventDefault();setShowLogin(false);nav("terms");}} style={{color:C.orange,textDecoration:"underline"}}>{t.footer.links.terms}</span> · <span onClick={e=>{e.preventDefault();setShowLogin(false);nav("privacy");}} style={{color:C.orange,textDecoration:"underline"}}>{t.footer.links.privacy}</span></span>
           </label>
+          {termsNudge && !agreed && <div style={{fontSize:13,color:C.red,fontWeight:700,marginBottom:14}}>☝ {t.agreeNeeded}</div>}
           <button onClick={handleFacebookLogin} style={{width:"100%",background:"#1877f2",border:"none",borderRadius:12,padding:"15px 20px",color:C.white,fontSize:15,fontWeight:700,cursor:"pointer",marginBottom:16,display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
             <span style={{fontSize:20,fontWeight:900}}>f</span> {t.fbBtn}
           </button>
