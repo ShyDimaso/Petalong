@@ -367,6 +367,7 @@ const sbMarkRead = async (listingId:string, otherId:string, myId:string) => {
     .eq("listing_id", listingId).eq("sender_id", otherId).eq("recipient_id", myId).is("read_at", null);
 };
 const LOGIN_KEY = "petalong_login";
+const SIGNED_OUT_KEY = "petalong_signed_out"; // нажал «Выйти» — не входить автоматически через Facebook
 
 const openMaps = (a: string, b: string) => window.open(`https://www.google.com/maps/dir/${encodeURIComponent(a)}/${encodeURIComponent(b)}`,"_blank");
 
@@ -459,35 +460,40 @@ export default function App() {
   const [userPhoto,setUserPhoto] = useState("");
 
   // ─── FACEBOOK LOGIN (JS SDK) ───────────────────────────────────────────────
+  // токен Facebook → сервер проверяет → постоянный вход PetAlong
+  const finishFbLogin = (token:string) => {
+    const FB = (window as any).FB;
+    setLoginLoading(true);
+    (async()=>{
+      try {
+        if(SB_ON){
+          const r = await fetch("/api/fb-session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessToken:token})});
+          const data = await r.json().catch(()=>({}));
+          if(!r.ok || !data.token_hash) throw new Error(data.error || "session");
+          setMyId(await startSession(data.token_hash));
+        }
+        FB.api('/me',{fields:'name,picture'},(user:any)=>{
+          const name = user && user.name ? user.name : "";
+          const photo = user && user.picture && user.picture.data ? user.picture.data.url : "";
+          setUserName(name); setUserPhoto(photo);
+          setLoggedIn(true); setShowLogin(false); setLoginStep("main");
+          rememberLogin(name, photo);
+        });
+      } catch(e){
+        console.error("[PetAlong] fb session",e);
+        setLoginErr(lang==="ru"?"Не удалось войти, попробуйте ещё раз":"Sign-in failed, please try again");
+      }
+      setLoginLoading(false);
+    })();
+  };
   const handleFacebookLogin = () => {
     setLoginErr("");
     const FB = (window as any).FB;
     if(!FB){ setLoginErr(lang==="ru"?"Facebook не загрузился, обновите страницу":"Facebook not loaded, please refresh"); return; }
+    try{localStorage.removeItem(SIGNED_OUT_KEY);}catch(e){}
     FB.login((response:any)=>{
       if(response.authResponse){
-        const token = response.authResponse.accessToken;
-        setLoginLoading(true);
-        (async()=>{
-          try {
-            if(SB_ON){
-              const r = await fetch("/api/fb-session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessToken:token})});
-              const data = await r.json().catch(()=>({}));
-              if(!r.ok || !data.token_hash) throw new Error(data.error || "session");
-              setMyId(await startSession(data.token_hash));
-            }
-            FB.api('/me',{fields:'name,picture'},(user:any)=>{
-              const name = user && user.name ? user.name : "";
-              const photo = user && user.picture && user.picture.data ? user.picture.data.url : "";
-              setUserName(name); setUserPhoto(photo);
-              setLoggedIn(true); setShowLogin(false); setLoginStep("main");
-              rememberLogin(name, photo);
-            });
-          } catch(e){
-            console.error("[PetAlong] fb session",e);
-            setLoginErr(lang==="ru"?"Не удалось войти, попробуйте ещё раз":"Sign-in failed, please try again");
-          }
-          setLoginLoading(false);
-        })();
+        finishFbLogin(response.authResponse.accessToken);
       } else {
         setLoginErr(lang==="ru"?"Вход через Facebook отменён":"Facebook login cancelled");
       }
@@ -586,8 +592,23 @@ export default function App() {
       else { try{localStorage.removeItem(LOGIN_KEY);}catch(e){} }
     }).catch(()=>{});
   },[]);
+  // подхват входа Facebook после редиректа (важно для телефона)
+  useEffect(()=>{
+    try { if(localStorage.getItem(SIGNED_OUT_KEY)) return; } catch(e){}
+    let tries = 0;
+    const checkFB = () => {
+      const FB = (window as any).FB;
+      if(!FB){ tries++; if(tries < 20) setTimeout(checkFB, 500); return; }
+      FB.getLoginStatus((response:any)=>{
+        if(response && response.status === 'connected' && response.authResponse){
+          getMyId().then(id=>{ if(!id || !SB_ON) finishFbLogin(response.authResponse.accessToken); }).catch(()=>{});
+        }
+      });
+    };
+    checkFB();
+  },[]); // eslint-disable-line
   const rememberLogin = (name:string, photo:string) => {
-    try { localStorage.setItem(LOGIN_KEY, JSON.stringify({name,photo})); } catch(e){}
+    try { localStorage.setItem(LOGIN_KEY, JSON.stringify({name,photo})); localStorage.removeItem(SIGNED_OUT_KEY); } catch(e){}
   };
   const loadMsgs = async () => {
     if(!SB_ON || !myId) return;
@@ -1173,7 +1194,7 @@ export default function App() {
               </div></div>) : <div style={{color:C.muted,fontSize:13,textAlign:"center" as const,padding:"20px 0"}}>{t.noListings}</div>; })()}
           <SubmitBtn label={t.addPost} onClick={()=>nav("owner")}/>
         </div>
-        <button onClick={()=>{setLoggedIn(false);setUserName("");setUserPhoto("");setMyId(null);setAllMsgs([]);try{localStorage.removeItem(LOGIN_KEY);}catch(e){}if(sb){sb.auth.signOut({scope:"local"}).catch(()=>{});}nav("home");}} style={{width:"100%",background:"transparent",border:`1px solid ${C.red}`,borderRadius:12,padding:14,color:C.red,fontWeight:600,cursor:"pointer",fontSize:14}}>{t.signOut}</button>
+        <button onClick={()=>{setLoggedIn(false);setUserName("");setUserPhoto("");setMyId(null);setAllMsgs([]);try{localStorage.removeItem(LOGIN_KEY);localStorage.setItem(SIGNED_OUT_KEY,"1");}catch(e){}if(sb){sb.auth.signOut({scope:"local"}).catch(()=>{});}nav("home");}} style={{width:"100%",background:"transparent",border:`1px solid ${C.red}`,borderRadius:12,padding:14,color:C.red,fontWeight:600,cursor:"pointer",fontSize:14}}>{t.signOut}</button>
       </div>
       <Footer/>
     </div>
