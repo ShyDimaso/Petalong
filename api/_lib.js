@@ -24,7 +24,12 @@ function cors(req, res) {
 // Strict E.164 check. Only countries listed in SMS_ALLOWED_PREFIXES get SMS (default: +1 = USA/Canada).
 // This is the main protection against SMS-pumping fraud, which bills the site owner per SMS.
 function normalizePhone(raw) {
-  const phone = String(raw || '').replace(/[^\d+]/g, '');
+  let phone = String(raw || '').replace(/[^\d+]/g, '');
+  // US/Canada by default: 10 digits (or 1 + 10 digits) without "+" become +1XXXXXXXXXX.
+  if (!phone.startsWith('+')) {
+    if (/^\d{10}$/.test(phone)) phone = '+1' + phone;
+    else if (/^1\d{10}$/.test(phone)) phone = '+' + phone;
+  }
   if (!/^\+[1-9]\d{9,14}$/.test(phone)) return null;
   const prefixes = (process.env.SMS_ALLOWED_PREFIXES || '+1').split(',').map(s => s.trim());
   if (!prefixes.some(p => phone.startsWith(p))) return null;
